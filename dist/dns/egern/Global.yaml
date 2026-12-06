@@ -1317,6 +1317,7 @@ domain_suffix_set:
 - langchain.com
 - livekit.cloud
 - liveperson.net
+- llama.com
 - lmstudio.ai
 - lovart.ai
 - lpsnmedia.net
@@ -1341,6 +1342,7 @@ domain_suffix_set:
 - ollama.com
 - opal.google
 - openai.org
+- openaimerge.com
 - openart.ai
 - openclaw.ai
 - opencode.ai
@@ -1354,6 +1356,7 @@ domain_suffix_set:
 - poecdn.net
 - pplx.ai
 - qoder.com
+- searchgpt.com
 - sider.ai
 - sora.com
 - spicywriter.com
@@ -1363,6 +1366,7 @@ domain_suffix_set:
 - themeforest.net
 - tripo3d.ai
 - typesafe.ai
+- vibes.ai
 - windsurf.build
 - windsurf.com
 - x.ai
@@ -13691,7 +13695,6 @@ domain_suffix_set:
 - lizardwrangler.com
 - lizol.co.in
 - ll82y2ifdd.top
-- llama.com
 - llbd10.shop
 - llcaoxm-avi.sbs
 - lldns.net
@@ -29940,6 +29943,7 @@ domain_keyword_set:
 - anthropic
 - antigravity
 - claude
+- geminiweb-pa.clients
 - labs.google
 - notebooklm.google
 - openaiapi

@@ -430,9 +430,8 @@ domain_suffix_set:
 - www.apple.com.edgekey.net.globalredir.akadns.net
 - www.apple.com
 - xp.apple.com
-- www-cdn.icloud.com.akadns.net
-- applemx-icloud.com
-- icloud-content.com
+- icloudbox.net
+- myicloud.net
 - icloud-isupport.com
 - icloud-sandbox.com
 - icloud.ch
@@ -455,9 +454,9 @@ domain_suffix_set:
 - icloud.sk
 - icloud.vn
 - icloudads.net
-- icloudbox.net
-- icloudbrowser.net
+- icloud-content.com
 - icloude.com
+- applemx-icloud.com
 - icloudhome.com
 - icloudmail.net
 - icloudmusic.net
@@ -472,9 +471,11 @@ domain_suffix_set:
 - icloudsetup.com
 - ios-icloud.com
 - me.com
-- myicloud.net
+- icloudbrowser.net
 - mylcloud.net
 - wwwicloud.com
+- icloud.com.akadns.net
+- icloud.com.edgekey.net
 - apple-icloud.cn
 - appleicloud.cn
 - icloud-apple.cn

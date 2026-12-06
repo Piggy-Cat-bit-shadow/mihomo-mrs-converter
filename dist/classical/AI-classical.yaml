@@ -10,6 +10,7 @@ payload:
 - DOMAIN-KEYWORD,anthropic
 - DOMAIN-KEYWORD,antigravity
 - DOMAIN-KEYWORD,claude
+- DOMAIN-KEYWORD,geminiweb-pa.clients
 - DOMAIN-KEYWORD,labs.google
 - DOMAIN-KEYWORD,notebooklm.google
 - DOMAIN-KEYWORD,openai
