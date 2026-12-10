@@ -43,15 +43,22 @@ class ParseSegmentsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
             self.parse(["RULE-SET,A,Proxy"])
 
-    def test_plain_rules_are_kept_and_do_not_break_blocks(self):
+    def test_plain_rules_must_follow_all_segment_blocks(self):
         plan = self.parse([
             seg(["RULE-SET,A,Proxy"]),
-            "DOMAIN,keep.example,DIRECT",
             seg(["RULE-SET,B,Proxy"]),
+            "DOMAIN,keep.example,DIRECT",
             "MATCH,DIRECT",
         ])
         self.assertEqual([block.name for block in plan.blocks], ["A-Global", "B-Global"])
-        self.assertEqual(plan.rules[1], "DOMAIN,keep.example,DIRECT")
+        self.assertEqual(plan.rules[2], "DOMAIN,keep.example,DIRECT")
+        with self.assertRaisesRegex(SystemExit, "must follow all segment blocks"):
+            self.parse([
+                seg(["RULE-SET,A,Proxy"]),
+                "DOMAIN,between.example,DIRECT",
+                seg(["RULE-SET,B,Proxy"]),
+                "MATCH,DIRECT",
+            ])
 
     def test_unknown_block_fields_are_rejected(self):
         with self.assertRaisesRegex(SystemExit, "unknown field"):
@@ -116,7 +123,7 @@ class ParseSegmentsTest(unittest.TestCase):
             self.parse([seg(["RULE-SET,A,Proxy"]), "SUB-RULE,(DOMAIN,plain.example),Missing", "MATCH,DIRECT"])
 
     def test_match_must_have_exactly_one_policy(self):
-        with self.assertRaisesRegex(SystemExit, "exactly one non-empty policy"):
+        with self.assertRaisesRegex(SystemExit, "no comma or quote"):
             self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,DIRECT,EXTRA"])
 
     def test_whitespace_around_match_is_normalized(self):

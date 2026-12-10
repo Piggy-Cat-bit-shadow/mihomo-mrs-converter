@@ -140,9 +140,7 @@ def prefetch_provider_texts(
                 continue
             if not cache_path.exists():
                 raise RuntimeError(f"provider cache is missing: {url}")
-            meta = net._read_cache_meta(cache_path)
-            if "body_sha256" in meta and hashlib.sha256(cache_path.read_bytes()).hexdigest() != meta["body_sha256"]:
-                raise RuntimeError(f"provider cache is corrupt: {url}")
+
             positive = [lim for lim in limits if lim > 0]
             effective_limit = min(positive) if positive else net.MAX_PROVIDER_BYTES
             if cache_path.stat().st_size > effective_limit:

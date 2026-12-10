@@ -8,6 +8,7 @@ from pathlib import Path
 # Safe identifier: alphanumeric, dots, _, dashes.
 # Explicitly rejects: empty, '.', '..', '/', '\', control characters, whitespace.
 ARTIFACT_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+MAX_ARTIFACT_NAME = 200
 WINDOWS_RESERVED = frozenset(
     {"CON", "PRN", "AUX", "NUL"}
     | {f"COM{index}" for index in range(1, 10)}
@@ -21,7 +22,7 @@ def _reserved_windows_name(name: str) -> bool:
 
 
 def is_valid_artifact_id(name: str) -> bool:
-    if not isinstance(name, str) or not name:
+    if not isinstance(name, str) or not name or len(name) > MAX_ARTIFACT_NAME:
         return False
     if name in {".", ".."}:
         return False
@@ -39,6 +40,10 @@ def validate_artifact_id(name: str, context: str = "artifact identifier") -> str
     """
     if not isinstance(name, str) or not name.strip():
         raise SystemExit(f"{context}: must be a non-empty string")
+    if len(name) > MAX_ARTIFACT_NAME:
+        raise SystemExit(
+            f"{context}: name is too long for a Windows artifact path: {len(name)} > {MAX_ARTIFACT_NAME}"
+        )
     if name in {".", ".."}:
         raise SystemExit(f"{context}: dangerous path reference is not allowed: {name!r}")
     if "/" in name or "\\" in name or "\x00" in name:

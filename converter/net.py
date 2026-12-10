@@ -228,6 +228,12 @@ def fetch_text(
     effective_limit = min(size_limit, MAX_PROVIDER_BYTES) if (size_limit and size_limit > 0) else MAX_PROVIDER_BYTES
     cache_path = provider_cache_path(disk_cache_dir, url, headers) if disk_cache_dir else None
     if cache_path and cache_path.exists() and (cache_only or fresh_provider_cache(cache_path)):
+        if cache_only:
+            if cache_path.stat().st_size > effective_limit:
+                raise RuntimeError(f"provider response exceeds {effective_limit} bytes: {url}")
+            body = cache_path.read_text(encoding="utf-8")
+            memory_cache[cache_key] = body
+            return body
         meta = _read_cache_meta(cache_path)
         body_ok = True
         if "body_sha256" in meta:

@@ -330,6 +330,24 @@ def parse_rule(raw: str) -> RuleLine:
     return RuleLine(raw=raw, kind=kind, parts=parts)
 
 
+def parse_match_policy(rule: Any) -> str | None:
+    """Return the policy of a well-formed `MATCH` rule, else `None`.
+
+    A policy is free text (spaces, apostrophes, emoji), but commas and quotes
+    cannot be represented by Mihomo and the other clients.  This is the single
+    MATCH contract shared by the source parser and artifact audit.
+    """
+    if not isinstance(rule, str):
+        return None
+    head, separator, tail = rule.strip().partition(",")
+    if not separator or head.strip().upper() != "MATCH":
+        return None
+    policy = tail.strip()
+    if not policy or "," in policy or '"' in policy:
+        return None
+    return policy
+
+
 def rule_policy(raw: Any) -> str | None:
     """Return a rule's routing policy using the shared Mihomo parser."""
     if not isinstance(raw, str):

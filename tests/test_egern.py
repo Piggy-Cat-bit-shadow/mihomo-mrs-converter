@@ -9,7 +9,7 @@ from tests.support import optimized_config, provider, segment_views
 
 
 class EgernExporterTest(unittest.TestCase):
-    def test_top_level_domain_and_geoip_rules_are_exported_in_order(self):
+    def test_top_level_domain_rules_are_exported_in_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             config = optimized_config(rules=[
@@ -17,7 +17,6 @@ class EgernExporterTest(unittest.TestCase):
                 "DOMAIN-SUFFIX,suffix.example,Proxy",
                 "DOMAIN-KEYWORD,keyword,Proxy",
                 "DOMAIN-REGEX,^a,b$,REJECT",
-                "GEOIP,CN,DIRECT",
                 "MATCH,Proxy",
             ])
             export_egern(config, segment_views(config), root, "https://example.invalid")
@@ -26,7 +25,6 @@ class EgernExporterTest(unittest.TestCase):
             self.assertEqual(rules[1]["domain_suffix"], {"match": "suffix.example", "policy": "Proxy"})
             self.assertEqual(rules[2]["domain_keyword"], {"match": "keyword", "policy": "Proxy"})
             self.assertEqual(rules[3]["domain_regex"], {"match": "^a,b$", "policy": "REJECT"})
-            self.assertEqual(rules[4]["geoip"], {"match": "CN", "policy": "DIRECT"})
 
     def test_unconvertible_top_level_rule_fails_instead_of_being_dropped(self):
         with tempfile.TemporaryDirectory() as tmp:

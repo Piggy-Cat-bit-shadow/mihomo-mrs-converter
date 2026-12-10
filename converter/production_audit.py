@@ -11,11 +11,14 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import io
+import os
 import shutil
 import tempfile
 from pathlib import Path
 
+from .data_sources import GEOLITE2_RELEASE
 from .export_config import load_export_profile
+from .exporters.singbox import ASN_INDEX_FILENAME
 from .model import BuildConfig
 from .net import provider_cache_path
 from .pipeline import build
@@ -121,9 +124,17 @@ def audit_production(
         )
         if not cache_path.exists():
             raise ValueError(f"provider cache is missing for locked input {name}: {cache_path}")
-        actual = hashlib.sha256(cache_path.read_bytes()).hexdigest()
+        actual = hashlib.sha256(cache_path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
         if actual != digest:
             raise ValueError(f"provider cache changed for locked input {name}: {actual} != {digest}")
+    geolite_digest = inputs.get("geolite2_index")
+    if isinstance(geolite_digest, str):
+        index_path = Path(os.environ.get("GEOLITE2_CACHE_DIR", ".cache/geolite2")) / GEOLITE2_RELEASE / ASN_INDEX_FILENAME
+        if not index_path.exists():
+            raise ValueError(f"GeoLite2 ASN index is missing for locked input: {index_path}")
+        actual = hashlib.sha256(index_path.read_bytes()).hexdigest()
+        if actual != geolite_digest:
+            raise ValueError(f"GeoLite2 ASN index changed for locked input: {actual} != {geolite_digest}")
 
     profile_path = export_config or root.parent / "config/export.yaml"
     profile = load_export_profile(profile_path if profile_path.exists() else None)

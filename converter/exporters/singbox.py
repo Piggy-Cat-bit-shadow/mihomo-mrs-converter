@@ -200,35 +200,12 @@ def _default_asn_resolver(asns: set[str]) -> dict[str, list[str]]:
             valid[asn] = list(dict.fromkeys(normalized))
         return valid, missing
 
+    # Always derive requested ASN prefixes from the pinned CSV assets.  The
+    # sparse JSON index is only a performance cache and is never trusted for
+    # routing data, so a tampered or stale index cannot affect the output.
     sparse_index: dict[str, list[str]] = {}
-    cache_valid = False
-    cache_file_bytes = 0
-    if index_path.exists():
-        try:
-            with timed("Sing-box ASN cache file read"):
-                cache_file = index_path.read_text(encoding="utf-8")
-            cache_file_bytes = len(cache_file.encode("utf-8"))
-            with timed("Sing-box ASN cache JSON parse"):
-                cache_value = json.loads(cache_file)
-            sparse_value = valid_metadata(cache_value)
-            if sparse_value is not None:
-                cache_valid = True
-                sparse_index = sparse_value["asns"]
-        except (OSError, TypeError, ValueError, json.JSONDecodeError):
-            cache_valid = False
-
     cached: dict[str, list[str]] = {}
     missing: set[str] = set(asns)
-    if cache_valid:
-        with timed("Sing-box ASN requested-entry validation"):
-            cached, missing = requested_entries({"asns": sparse_index})
-        if not missing:
-            if timing is not None:
-                timing.notes["GeoLite2 assets"] = "sparse index hit; raw assets not reopened"
-                timing.notes["ASN cache"] = f"requested ASNs: {len(asns)}, cache hits: {len(cached)}, cache misses: 0"
-                timing.notes["ASN index"] = f"hit, {cache_file_bytes} bytes"
-            return cached
-
     if timing is not None:
         timing.notes["ASN cache"] = f"requested ASNs: {len(asns)}, cache hits: {len(cached)}, cache misses: {len(missing)}"
 

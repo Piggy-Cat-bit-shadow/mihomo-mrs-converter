@@ -236,7 +236,16 @@ def export_egern(
                 continue
             if parsed.kind in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-REGEX"}:
                 parts = parsed.parts
-                if len(parts) < 3 or not parts[-1].strip():
+                if parsed.kind in {"DOMAIN", "DOMAIN-SUFFIX"}:
+                    if len(parts) != 3:
+                        raise ValueError(f"Egern structural unsupported {parsed.kind} rule: {rule}")
+                    value = parts[1].strip()
+                else:
+                    if len(parts) < 3:
+                        raise ValueError(f"Egern structural unsupported {parsed.kind} rule: {rule}")
+                    value = ",".join(parts[1:-1]).strip()
+                policy = parts[-1].strip()
+                if not value or not policy:
                     raise ValueError(f"Egern structural unsupported {parsed.kind} rule: {rule}")
                 field = {
                     "DOMAIN": "domain",
@@ -244,20 +253,9 @@ def export_egern(
                     "DOMAIN-KEYWORD": "domain_keyword",
                     "DOMAIN-REGEX": "domain_regex",
                 }[parsed.kind]
-                value = ",".join(parts[1:-1]).strip()
-                if not value:
-                    raise ValueError(f"Egern structural unsupported {parsed.kind} rule: {rule}")
                 egern_rules.append({field: {
                     "match": value,
-                    "policy": egern_policy(parts[-1].strip(), policy_map),
-                }})
-                continue
-            if parsed.kind == "GEOIP":
-                if len(parsed.parts) != 3 or not parsed.parts[1] or not parsed.parts[2]:
-                    raise ValueError(f"Egern structural unsupported GEOIP rule: {rule}")
-                egern_rules.append({"geoip": {
-                    "match": parsed.parts[1],
-                    "policy": egern_policy(parsed.parts[2], policy_map),
+                    "policy": egern_policy(policy, policy_map),
                 }})
                 continue
             if parsed.kind in {"IP-CIDR", "IP-CIDR6", "IP-ASN"}:

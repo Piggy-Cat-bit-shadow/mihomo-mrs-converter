@@ -15,7 +15,8 @@ from .exporters.dns import export_dns
 from .exporters.egern import export_egern
 from .exporters.loon import export_loon
 from .exporters.mihomo import materialize_final_config, normalize_no_active_resolve
-from .exporters.singbox import export_singbox, export_singbox_dns
+from .data_sources import GEOLITE2_RELEASE
+from .exporters.singbox import ASN_INDEX_FILENAME, export_singbox, export_singbox_dns
 from .model import BuildConfig, BuildContext, NormalizedProvider, PlannedBlock, SemanticConfig
 from .optimize import optimize_config
 from .providers import prefetch_provider_texts, process_provider
@@ -198,8 +199,12 @@ def build(config: BuildConfig) -> dict[str, Any]:
             else:
                 timing.mark_skipped("refresh complete config")
 
+            inputs: dict[str, Any] = {"providers": input_hashes}
+            geolite_index = Path(os.environ.get("GEOLITE2_CACHE_DIR", ".cache/geolite2")) / GEOLITE2_RELEASE / ASN_INDEX_FILENAME
+            if geolite_index.exists():
+                inputs["geolite2_index"] = hashlib.sha256(geolite_index.read_bytes()).hexdigest()
             with timing.phase("atomic dist publish"):
-                generation = build_managed_manifest(config.base_url, final["rule-providers"], {"providers": input_hashes})["generation"]
+                generation = build_managed_manifest(config.base_url, final["rule-providers"], inputs)["generation"]
                 (publish_dist / ".generation").write_text(generation + "\n", encoding="utf-8", newline="\n")
                 if old_dist.exists():
                     shutil.rmtree(old_dist)
@@ -207,7 +212,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
                     os.replace(config.dist, old_dist)
                 os.replace(publish_dist, config.dist)
             with timing.phase("managed-state write"):
-                write_managed_manifest(config.dist, config.base_url, final["rule-providers"], {"providers": input_hashes})
+                write_managed_manifest(config.dist, config.base_url, final["rule-providers"], inputs)
             if refreshed_complete is not None and complete_output is not None:
                 with timing.phase("write complete config"):
                     write_yaml_atomic(complete_output, refreshed_complete)
@@ -235,6 +240,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
                 complete_output.parent.mkdir(parents=True, exist_ok=True)
                 complete_output.write_bytes(complete_before)
         raise
+
 
     timing.phases["total export/publish"] = time.perf_counter() - export_started
     timing.phases["total build"] = time.perf_counter() - build_started

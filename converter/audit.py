@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from .artifacts import generated_artifact_path
-from .rules import is_target_ip_kind, iter_all_rules, parse_rule, rule_policy
+from .rules import is_target_ip_kind, iter_all_rules, parse_match_policy, parse_rule, rule_policy
 from .validate import validate_final_config
 from .yamlio import dump_yaml, load_yaml_unique
 
@@ -74,6 +74,15 @@ def audit_dist(root: Path, mihomo: str | None = None, sing_box: str | None = Non
     mihomo_path = root / "generated/mihomo-rules.yaml"
     config = load_yaml_unique(mihomo_path)
     validate_final_config(root, config)
+    rules = config.get("rules", [])
+    matches = []
+    for index, raw in enumerate(rules):
+        if isinstance(raw, str) and raw.lstrip().upper().startswith("MATCH"):
+            if parse_match_policy(raw) is None:
+                raise ValueError(f"Mihomo: malformed MATCH rule: {raw!r}")
+            matches.append(index)
+    if not matches or matches != [len(rules) - 1]:
+        raise ValueError("Mihomo: MATCH must be the unique final rule")
     _check_provider_artifacts(root, config)
     for raw in config.get("rules", []):
         if not isinstance(raw, str): continue

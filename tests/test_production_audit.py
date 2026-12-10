@@ -103,11 +103,11 @@ class ProductionAuditTest(unittest.TestCase):
     def test_plain_rules_are_supported(self):
         self.write(rules=[
             block(["RULE-SET,Lan,DIRECT"], "direct"),
-            "DOMAIN,extra.example,DIRECT",
-            "NETWORK,UDP,DIRECT",
             block(["RULE-SET,apple,DIRECT"], "china"),
             block(["SUB-RULE,(RULE-SET,me-pure),AI-Routing"], "ai"),
             block(["RULE-SET,Scholar,🌍 国外流量"], "global"),
+            "DOMAIN,extra.example,DIRECT",
+            "NETWORK,UDP,DIRECT",
             "MATCH,REJECT",
         ])
         self.build()

@@ -186,71 +186,6 @@ class GeoLiteTest(unittest.TestCase):
             self.assertEqual(urlopen.call_count, 1)
             self.assertEqual((cache / asset["name"]).read_bytes(), payload)
 
-    def test_sparse_v2_index_hit_and_corruption_rebuild(self):
-        payload = b"network,autonomous_system_number\n192.0.2.0/24,64512\n2001:db8::/32,64512\n"
-        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
-        with tempfile.TemporaryDirectory() as tmp:
-            cache_root = Path(tmp) / "geolite2"
-            cache = cache_root / "release"
-            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(cache_root)}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", return_value=Response(payload)) as urlopen:
-                self.assertEqual(_default_asn_resolver({"64512"})["64512"], ["192.0.2.0/24", "2001:db8::/32"])
-                self.assertEqual(urlopen.call_count, 1)
-                index = cache / "asn-index-v2.json"
-                self.assertTrue(index.exists())
-                index.write_text("{invalid json", encoding="utf-8")
-                self.assertEqual(_default_asn_resolver({"64512"})["64512"], ["192.0.2.0/24", "2001:db8::/32"])
-                self.assertEqual(urlopen.call_count, 1)
-                self.assertTrue(index.exists())
-
-            self.assertTrue(cache.exists())
-
-    def test_sparse_cache_full_hit_does_not_open_raw_assets(self):
-        payload = b"network,autonomous_system_number\n192.0.2.0/24,100\n"
-        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp) / "geolite2" / "release"
-            cache.mkdir(parents=True)
-            (cache / "asn-index-v2.json").write_text(json.dumps({
-                "version": 2, "release": "release", "assets": {asset["name"]: asset["sha256"]},
-                "asns": {"100": ["192.0.2.0/24"]},
-            }), encoding="utf-8")
-            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", side_effect=AssertionError("raw asset must not open")):
-                self.assertEqual(_default_asn_resolver({"100"}), {"100": ["192.0.2.0/24"]})
-
-    def test_sparse_cache_partial_hit_scans_only_missing_asn_and_merges(self):
-        payload = b"network,autonomous_system_number\n192.0.2.0/24,100\n198.51.100.0/24,200\n"
-        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp) / "geolite2" / "release"
-            cache.mkdir(parents=True)
-            (cache / "asn-index-v2.json").write_text(json.dumps({
-                "version": 2, "release": "release", "assets": {asset["name"]: asset["sha256"]},
-                "asns": {"100": ["192.0.2.0/24"]},
-            }), encoding="utf-8")
-            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", return_value=Response(payload)):
-                self.assertEqual(_default_asn_resolver({"100", "200"}), {
-                    "100": ["192.0.2.0/24"], "200": ["198.51.100.0/24"],
-                })
-            saved = json.loads((cache / "asn-index-v2.json").read_text(encoding="utf-8"))
-            self.assertEqual(list(saved["asns"]), ["100", "200"])
-
-    def test_sparse_cache_requested_invalid_entry_is_repaired_but_unused_invalid_is_ignored(self):
-        payload = b"network,autonomous_system_number\n192.0.2.0/24,100\n"
-        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp) / "geolite2" / "release"
-            cache.mkdir(parents=True)
-            index = cache / "asn-index-v2.json"
-            index.write_text(json.dumps({
-                "version": 2, "release": "release", "assets": {asset["name"]: asset["sha256"]},
-                "asns": {"100": ["not-a-cidr"], "999": ["also-not-a-cidr"]},
-            }), encoding="utf-8")
-            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", return_value=Response(payload)):
-                self.assertEqual(_default_asn_resolver({"100"}), {"100": ["192.0.2.0/24"]})
-            saved = json.loads(index.read_text(encoding="utf-8"))
-            self.assertEqual(saved["asns"]["100"], ["192.0.2.0/24"])
-            self.assertEqual(saved["asns"]["999"], ["also-not-a-cidr"])
-
     def test_only_requested_rows_are_normalized(self):
         rows = [f"192.0.2.{index % 256}/32,other" for index in range(1000)]
         rows += ["198.51.100.0/24,100", "2001:db8::/32,100"]
@@ -260,20 +195,6 @@ class GeoLiteTest(unittest.TestCase):
             self.assertEqual(_default_asn_resolver({"100"})["100"], ["198.51.100.0/24", "2001:db8::/32"])
         self.assertEqual(ip_network.call_count, 2)
 
-    def test_sparse_cache_release_and_manifest_mismatch_rebuild(self):
-        payload = b"network,autonomous_system_number\n192.0.2.0/24,100\n"
-        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp) / "geolite2" / "release"
-            cache.mkdir(parents=True)
-            index = cache / "asn-index-v2.json"
-            index.write_text(json.dumps({
-                "version": 2, "release": "old-release", "assets": {asset["name"]: "0" * 64},
-                "asns": {"100": ["198.51.100.0/24"]},
-            }), encoding="utf-8")
-            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", return_value=Response(payload)):
-                self.assertEqual(_default_asn_resolver({"100"}), {"100": ["192.0.2.0/24"]})
-
     def test_missing_asn_fails_closed_after_raw_scan(self):
         payload = b"network,autonomous_system_number\n192.0.2.0/24,100\n"
         asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
@@ -281,24 +202,6 @@ class GeoLiteTest(unittest.TestCase):
             with self.assertRaisesRegex(SingBoxExportError, "no prefix.*999"):
                 _default_asn_resolver({"999"})
 
-    def test_sparse_cache_atomic_write_failure_preserves_previous_file(self):
-        payload = b"network,autonomous_system_number\n192.0.2.0/24,100\n198.51.100.0/24,200\n"
-        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
-        old = json.dumps({"version": 2, "release": "release", "assets": {asset["name"]: asset["sha256"]}, "asns": {"100": ["192.0.2.0/24"]}})
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp) / "geolite2" / "release"
-            cache.mkdir(parents=True)
-            index = cache / "asn-index-v2.json"
-            index.write_text(old, encoding="utf-8")
-            # Force a miss for a new ASN while retaining the previous valid
-            # entry, then make the replacement fail. The old file remains.
-            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", return_value=Response(payload)), patch("converter.exporters.singbox.os.replace", side_effect=OSError("replace failed")):
-                with self.assertRaises(OSError):
-                    _default_asn_resolver({"100", "200"})
-            self.assertEqual(json.loads(index.read_text(encoding="utf-8"))["asns"]["100"], ["192.0.2.0/24"])
-
-
-class SingBoxRouteTest(unittest.TestCase):
     def test_route_artifacts_are_canonical_only(self):
         config = optimized_config(
             providers=[

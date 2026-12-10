@@ -29,6 +29,7 @@ from .rules import (
     find_ruleset_refs,
     parse_egern_network_rule,
     parse_egern_sub_rule_members,
+    parse_match_policy,
     parse_ruleset_reference,
     ruleset_routing_signature,
     simple_ruleset_wrapper,
@@ -169,18 +170,26 @@ def parse_segments(
     names: dict[str, int] = {}
     for index, item in enumerate(value):
         if isinstance(item, str):
+            if item.lstrip().upper().startswith("MATCH"):
+                policy = parse_match_policy(item)
+                if policy is None:
+                    raise SystemExit(
+                        f"{_prefix(source, index)}: MATCH must be 'MATCH,<policy>' with no comma or quote in the policy"
+                    )
+                item = f"MATCH,{policy}"
+                items.append(item)
+                flat.append(item)
+                continue
             parts = split_top_level_commas(item)
             kind = parts[0].strip().upper() if parts else ""
             if find_ruleset_refs(item) or kind in {"RULE-SET", "SUB-RULE"}:
                 raise SystemExit(
                     f"{_prefix(source, index)}: RULE-SET/SUB-RULE rules must be declared inside a segment block"
                 )
-            if kind == "MATCH":
-                if len(parts) != 2 or not parts[1].strip():
-                    raise SystemExit(
-                        f"{_prefix(source, index)}: MATCH must have exactly one non-empty policy"
-                    )
-                item = f"MATCH,{parts[1].strip()}"
+            if kind not in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-REGEX", "IP-CIDR", "IP-CIDR6", "NETWORK"}:
+                raise SystemExit(
+                    f"{_prefix(source, index)}: plain rule kind {kind!r} is not supported across clients"
+                )
             items.append(item)
             flat.append(item)
             continue
@@ -232,10 +241,15 @@ def parse_segments(
         )
         segments.append(block)
         items.append(block)
+    last_block = max((position for position, item in enumerate(items) if isinstance(item, SegmentBlock)), default=-1)
+    for position, item in enumerate(items):
+        if isinstance(item, str) and parse_match_policy(item) is None and position < last_block:
+            raise SystemExit(
+                f"{source}: plain rules must follow all segment blocks "
+                f"(Loon cannot preserve their order before a block)"
+            )
     matches = [
-        position
-        for position, raw in enumerate(flat)
-        if split_top_level_commas(raw)[0].strip().upper() == "MATCH"
+        position for position, raw in enumerate(flat) if parse_match_policy(raw) is not None
     ]
     if not matches:
         raise SystemExit(f"{source}: rules has no terminal MATCH rule")
@@ -253,15 +267,16 @@ def validate_sub_rules(sub_rules: Mapping[str, Sequence[str]]) -> None:
         for index, member in enumerate(members):
             if not isinstance(member, str):
                 raise ValueError(f"sub-rules[{name!r}][{index}] must be a string")
-            parts = split_top_level_commas(member)
-            kind = parts[0].strip().upper() if parts else ""
-            if kind == "MATCH":
-                if parts[0] != "MATCH":
-                    raise ValueError(f"sub-rules[{name!r}][{index}]: unsupported MATCH formatting: {member!r}")
+            if member.lstrip().upper().startswith("MATCH"):
+                if parse_match_policy(member) is None:
+                    raise ValueError(f"sub-rules[{name!r}][{index}]: invalid MATCH rule: {member!r}")
                 if index != len(members) - 1:
                     raise ValueError(f"sub-rules[{name!r}][{index}]: MATCH must be terminal")
                 terminal = True
-            elif kind == "NETWORK":
+                continue
+            parts = split_top_level_commas(member)
+            kind = parts[0].strip().upper() if parts else ""
+            if kind == "NETWORK":
                 if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"} or not parts[2]:
                     raise ValueError(f"sub-rules[{name!r}][{index}]: unsupported NETWORK rule: {member!r}")
         if parse_egern_sub_rule_members(list(members)) is None:
@@ -332,9 +347,9 @@ def validate_reject_routing(
             members = sub_rules.get(policy, [])
             terminal = []
             for member in members:
-                parts = split_top_level_commas(member) if isinstance(member, str) else []
-                if len(parts) >= 2 and parts[0].strip().upper() == "MATCH":
-                    terminal.append(parts[1].strip())
+                matched = parse_match_policy(member)
+                if matched is not None:
+                    terminal.append(matched)
             if terminal and terminal[-1] != expected:
                 raise ValueError(
                     f"reject segment {block.name!r} routes through sub-rule {policy!r} with "
