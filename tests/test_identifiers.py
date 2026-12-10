@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from converter.identifiers import ensure_path_within, is_valid_artifact_id, validate_artifact_id
+from converter.identifiers import ensure_path_within, is_valid_artifact_id, validate_artifact_id, windows_path_key
 
 
 class IdentifiersTest(unittest.TestCase):
@@ -19,6 +19,12 @@ class IdentifiersTest(unittest.TestCase):
         for name in valid_cases:
             self.assertTrue(is_valid_artifact_id(name), f"expected valid: {name}")
             self.assertEqual(validate_artifact_id(name), name)
+
+    def test_windows_path_key_rejects_ads_and_keeps_ordinal_case(self):
+        with self.assertRaisesRegex(ValueError, "alternate data streams"):
+            windows_path_key("A.mrs::")
+        self.assertNotEqual(windows_path_key(r"ruleset/straße.mrs"), windows_path_key(r"ruleset/strasse.mrs"))
+        self.assertEqual(windows_path_key(r"ruleset//A.mrs."), windows_path_key(r"ruleset/a.mrs"))
 
     def test_invalid_artifact_identifiers(self):
         invalid_cases = [

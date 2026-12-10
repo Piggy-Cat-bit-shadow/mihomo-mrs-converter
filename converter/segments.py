@@ -105,6 +105,8 @@ def _block_rules(
         where = f"{_prefix(source, index)} segment.rules[{offset}]"
         if not isinstance(item, str):
             raise SystemExit(f"{where} must be a string")
+        if any(ord(char) < 32 for char in item):
+            raise SystemExit(f"{where}: control characters are not allowed")
         wrapper = simple_ruleset_wrapper(item)
         if wrapper is None:
             raise SystemExit(f"{where} must be a RULE-SET/SUB-RULE reference: {item!r}")
@@ -116,6 +118,7 @@ def _block_rules(
             raise SystemExit(f"{where} is not a usable RULE-SET reference: {item!r}")
         if reference.provider not in providers:
             raise SystemExit(f"{where} references undefined provider {reference.provider!r}")
+        _validate_plain_text(reference.policy, f"{where} policy")
         signatures.append((ruleset_routing_signature(reference), (wrapper[1], wrapper[2])))
         rules.append(item)
     routing, wrapper_signature = signatures[0]

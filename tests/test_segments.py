@@ -127,6 +127,12 @@ class ParseSegmentsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "comma is not allowed"):
             self.parse(["DOMAIN,example.test,(Proxy,West)", "MATCH,DIRECT"])
 
+    def test_block_rule_policy_control_and_comma_are_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "comma is not allowed"):
+            self.parse([seg(["RULE-SET,A,(Proxy,West)"]), "MATCH,DIRECT"])
+        with self.assertRaisesRegex(SystemExit, "control characters"):
+            self.parse([seg(["RULE-SET,A,DIRECT\nEXTRA"]), "MATCH,DIRECT"])
+
     def test_sub_rule_match_with_parentheses_is_terminal(self):
         validate_sub_rules({"AI": ["NETWORK,UDP,REJECT", "MATCH,Proxy ("]})
         self.assertEqual(parse_egern_sub_rule_members(["NETWORK,UDP,REJECT", "MATCH,Proxy ("]), [("udp", "REJECT"), ("match", "Proxy (")])
