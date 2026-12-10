@@ -74,7 +74,7 @@ rules:
 - 块内规则必须全部是 `RULE-SET` / `SUB-RULE` 引用，且 policy/wrapper 必须一致；普通规则（`MATCH`、`DOMAIN`、`NETWORK` 等）放在块外。块外出现 `RULE-SET` 会直接报错，不会被静默并入相邻段。
 - 两个块即使相邻且 policy 相同也保持独立边界，不会被合并；搬动整块、增删块内规则不会影响其他段。
 - 错误信息定位到具体的 `rules` 序号和块，例如 `rules[3]: segment.rules[1] references undefined provider 'X'`。
-- 生成的 Mihomo route 顺序、Egern/Loon/Sing-box 的 tag 顺序都由块在 `rules` 里的先后决定；生产审计会独立核对输入块顺序和四端产物顺序。
+- 生成的 Mihomo route 顺序、Egern/Loon/Sing-box 的 tag 顺序都由块在 `rules` 里的先后决定；生产审计用同一份输入、同一组二进制和 base URL 重建到临时目录，并逐字节比较四端生成的 route 文件，任何段顺序、条件分支、plain rule 或 MATCH 改动都会被发现。
 
 多客户端导出策略位于 [`config/export.yaml`](config/export.yaml)：其中包含客户端 policy 映射、允许降级处理的 matcher 类型，以及 DNS role 分组。未列入 allowlist 的 matcher 和任何结构性跳过都会使 Egern/Loon 构建失败，避免生成静默缺规则的生产文件。
 
@@ -154,7 +154,7 @@ Egern、Loon 和 Sing-box 也支持当前项目使用的部分简单 `SUB-RULE` 
 - `converter/providers.py` + `converter/payload.py`：provider 下载与规范化，把每条规则解析成类型化 payload（domain 条目、CIDR 条目、classical 规则），后续阶段不再重新 split 字符串。
 - `converter/optimize.py`：只在声明的块内合并 provider、按语义安全去重、生成 `<segment>-<behavior>` 身份，并改写规则引用；相邻同 policy 的块不会被合并。
 - `converter/views.py`：按 segment 与 DNS group 生成共享视图（已去重），Mihomo / Egern / Loon / Sing-box / DNS 导出器只负责投影到各自格式。
-- `converter/spec.py`、`validate.py`、`preflight.py`、`audit.py`、`production_audit.py`：输入契约与产物审计相互独立，preflight 不导入构建管线。
+- `converter/spec.py`、`validate.py`、`preflight.py`、`audit.py`、`production_audit.py`：`spec`/`preflight` 负责静态输入契约，`audit` 检查通用产物完整性与引用，`production_audit` 以同源重建对比发布 route；preflight 不导入构建管线。
 
 其他确定性约定：
 

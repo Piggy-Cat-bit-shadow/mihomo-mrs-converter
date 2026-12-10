@@ -16,12 +16,10 @@ from .export_config import ExportProfile, load_export_profile
 from .rules import (
     find_ruleset_refs,
     iter_all_rules,
-    parse_egern_sub_rule_members,
     parse_ruleset_reference,
     simple_ruleset_wrapper,
-    split_top_level_commas,
 )
-from .segments import SegmentPlan, plan_config, validate_reject_routing
+from .segments import SegmentPlan, plan_config, validate_conditional_names, validate_reject_routing, validate_sub_rules
 from .spec import validate_input_schema
 from .yamlio import load_yaml_unique
 
@@ -31,25 +29,10 @@ class PreflightError(Exception):
 
 
 def _check_sub_rules(sub_rules: dict[str, Any]) -> None:
-    for sub_name, members in sub_rules.items():
-        if not members:
-            raise PreflightError(f"sub-rules[{sub_name!r}] is empty")
-        has_terminal_match = False
-        for index, member in enumerate(members):
-            parts = split_top_level_commas(member)
-            kind = parts[0].upper() if parts else ""
-            if kind == "MATCH":
-                if index == len(members) - 1:
-                    has_terminal_match = True
-                else:
-                    raise PreflightError(f"sub-rules[{sub_name!r}][{index}]: MATCH must be terminal")
-            elif kind == "NETWORK":
-                if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"}:
-                    raise PreflightError(f"sub-rules[{sub_name!r}][{index}]: unsupported NETWORK rule: {member!r}")
-        if parse_egern_sub_rule_members(members) is None:
-            raise PreflightError(f"sub-rules[{sub_name!r}] has members incompatible with Egern sub-rule exporter")
-        if not has_terminal_match:
-            raise PreflightError(f"sub-rules[{sub_name!r}] has no terminal MATCH")
+    try:
+        validate_sub_rules(sub_rules)
+    except ValueError as exc:
+        raise PreflightError(str(exc)) from exc
 
 
 def _check_blocks(plan: SegmentPlan, sub_rules: dict[str, Any]) -> None:
@@ -106,6 +89,7 @@ def run_preflight(
 
         try:
             plan = plan_config(data, source=str(input_path))
+            validate_conditional_names(plan, data.get("sub-rules") or {})
         except SystemExit as exc:
             raise PreflightError(f"segment configuration error: {exc}") from exc
 

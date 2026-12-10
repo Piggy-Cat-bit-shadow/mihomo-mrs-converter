@@ -101,7 +101,7 @@ jobs:
           python -m converter.audit dist --mihomo ./.tools/mihomo --sing-box ./.tools/sing-box
       - name: Production profile audit
         run: |
-          python -m converter.production_audit dist --export-config config/export.yaml
+          python -m converter.production_audit dist --export-config config/export.yaml --mihomo ./.tools/mihomo --sing-box ./.tools/sing-box
       - name: Verify bytecode and git integrity
         run: |
           python -m compileall -q converter

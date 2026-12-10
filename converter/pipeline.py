@@ -19,7 +19,7 @@ from .model import BuildConfig, BuildContext, NormalizedProvider, PlannedBlock, 
 from .optimize import optimize_config
 from .providers import prefetch_provider_texts, process_provider
 from .rules import find_ruleset_refs, iter_all_rules, parse_ruleset_reference, rewrite_rules
-from .segments import parse_segments, validate_reject_routing
+from .segments import parse_segments, validate_conditional_names, validate_reject_routing, validate_sub_rules
 from .spec import validate_input_schema
 from .state import bootstrap_managed_manifest, build_managed_manifest, read_managed_manifest, refresh_complete_config, write_managed_manifest
 from .timing import BuildTiming, activate
@@ -40,6 +40,11 @@ def build(config: BuildConfig) -> dict[str, Any]:
     data = _load_yaml(config.input)
     providers = data.get("rule-providers") or {}
     plan = parse_segments(data.get("rules") or [], set(providers), source=f"{config.input}: rules")
+    try:
+        validate_sub_rules(data.get("sub-rules") or {})
+        validate_conditional_names(plan, data.get("sub-rules") or {})
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     referenced = {name for rule in iter_all_rules(data) for name in find_ruleset_refs(rule)}
     missing = referenced - set(providers)
     if missing:

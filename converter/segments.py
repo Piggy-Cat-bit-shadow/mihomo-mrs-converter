@@ -25,7 +25,15 @@ from typing import Any
 
 from .identifiers import is_valid_artifact_id
 from .model import PlannedBlock
-from .rules import find_ruleset_refs, parse_ruleset_reference, ruleset_routing_signature, simple_ruleset_wrapper
+from .rules import (
+    find_ruleset_refs,
+    parse_egern_network_rule,
+    parse_egern_sub_rule_members,
+    parse_ruleset_reference,
+    ruleset_routing_signature,
+    simple_ruleset_wrapper,
+    split_top_level_commas,
+)
 
 VALID_ROLES = frozenset({"direct", "ai", "global", "china", "reject"})
 VALID_REJECT_MODES = frozenset({"reject", "drop"})
@@ -216,16 +224,74 @@ def parse_segments(
         )
         segments.append(block)
         items.append(block)
-    lowered = {name.lower(): name for name in names}
-    for folded, name in lowered.items():
-        for protocol in ("udp", "tcp"):
-            suffix = f"-{protocol}"
-            if folded.endswith(suffix) and folded[: -len(suffix)] in lowered:
-                raise SystemExit(
-                    f"{source}: segment name {name!r} collides with the derived Loon conditional "
-                    f"resource of segment {lowered[folded[: -len(suffix)]]!r}"
-                )
     return SegmentPlan(tuple(items), tuple(flat), tuple(blocks), tuple(segments))
+
+
+def validate_sub_rules(sub_rules: Mapping[str, Sequence[str]]) -> None:
+    """Validate the cross-platform subset supported inside named sub-rules."""
+    for name, members in sub_rules.items():
+        if not members:
+            raise ValueError(f"sub-rules[{name!r}] is empty")
+        terminal = False
+        for index, member in enumerate(members):
+            if not isinstance(member, str):
+                raise ValueError(f"sub-rules[{name!r}][{index}] must be a string")
+            parts = split_top_level_commas(member)
+            kind = parts[0].upper() if parts else ""
+            if kind == "MATCH":
+                if index != len(members) - 1:
+                    raise ValueError(f"sub-rules[{name!r}][{index}]: MATCH must be terminal")
+                terminal = True
+            elif kind == "NETWORK":
+                if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"} or not parts[2]:
+                    raise ValueError(f"sub-rules[{name!r}][{index}]: unsupported NETWORK rule: {member!r}")
+        if parse_egern_sub_rule_members(list(members)) is None:
+            raise ValueError(f"sub-rules[{name!r}] has members incompatible with the exporters")
+        if not terminal:
+            raise ValueError(f"sub-rules[{name!r}] has no terminal MATCH")
+
+
+def validate_conditional_names(plan: SegmentPlan, sub_rules: Mapping[str, Sequence[str]]) -> None:
+    """Loon derives `<segment>-udp` / `<segment>-tcp` resources from sub-rules.
+
+    A segment with one of those derived names would overwrite the conditional
+    resource of another segment, so reject the collision before any export.
+    """
+    names = {block.name.lower(): block.name for block in plan.blocks}
+    for block in plan.blocks:
+        if block.wrapper[0].upper() != "SUB-RULE":
+            continue
+        members = sub_rules.get(block.routing[1])
+        if members is None:
+            raise SystemExit(
+                f"SUB-RULE {block.routing[1]!r} is not defined in sub-rules "
+                f"(segment {block.name!r})"
+            )
+        conditions: dict[str, str] = {}
+        for member in members:
+            if not isinstance(member, str):
+                continue
+            network = parse_egern_network_rule(member)
+            if network is None:
+                continue
+            protocol, policy = network
+            if protocol in conditions and conditions[protocol] != policy:
+                raise SystemExit(
+                    f"segment {block.name!r} sub-rule {block.routing[1]!r} declares conflicting "
+                    f"{protocol.upper()} policies: {conditions[protocol]!r} vs {policy!r}"
+                )
+            conditions[protocol] = policy
+            derived = f"{block.name}-{protocol}".lower()
+            if derived in names:
+                raise SystemExit(
+                    f"segment name {names[derived]!r} collides with the Loon conditional "
+                    f"resource {derived!r} derived from segment {block.name!r}"
+                )
+        if not conditions:
+            raise SystemExit(
+                f"segment {block.name!r} uses SUB-RULE {block.routing[1]!r} without a "
+                f"NETWORK,TCP/UDP condition; the Loon exporter cannot express it"
+            )
 
 
 def plan_config(config: Mapping[str, Any], *, source: str = "rules") -> SegmentPlan:
