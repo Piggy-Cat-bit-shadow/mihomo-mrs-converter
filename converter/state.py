@@ -128,7 +128,7 @@ def refresh_complete_config(
             raise SystemExit(
                 "complete-config refresh cannot update managed plain rules/MATCH; rebuild the complete config"
             )
-        old_sub_rules = baseline.get("sub_rules")
+        old_sub_rules = baseline.get("sub_rules")  # type: ignore[assignment]
         new_sub_rules = final_config.get("sub-rules") or {}
         if isinstance(old_sub_rules, dict) and isinstance(new_sub_rules, dict):
             complete_sub_rules = complete_config.get("sub-rules") or {}
@@ -202,7 +202,7 @@ def refresh_complete_config(
         insert_at = len(retained_rules)
 
     # Complete-config sub-rules cannot reference managed providers
-    old_sub_rules = complete_config.get("sub-rules")
+    old_sub_rules = complete_config.get("sub-rules")  # type: ignore[assignment]
     if isinstance(old_sub_rules, dict):
         for sub_name, sub_members in old_sub_rules.items():
             if isinstance(sub_members, list):
@@ -299,7 +299,7 @@ def bootstrap_managed_manifest(complete_config: dict[str, Any], final_config: di
         if provider_fingerprint(old_providers[name]) != provider_fingerprint(provider):
             raise SystemExit(f"bootstrap provider mismatch: {name}")
 
-    old_sub_rules = complete_config.get("sub-rules")
+    old_sub_rules = complete_config.get("sub-rules")  # type: ignore[assignment]
     if isinstance(old_sub_rules, dict):
         for sub_name, sub_members in old_sub_rules.items():
             if isinstance(sub_members, list):
