@@ -83,6 +83,15 @@ def audit_dist(root: Path, mihomo: str | None = None, sing_box: str | None = Non
             matches.append(index)
     if not matches or matches != [len(rules) - 1]:
         raise ValueError("Mihomo: MATCH must be the unique final rule")
+    for name, members in (config.get("sub-rules") or {}).items():
+        terminal = []
+        for index, member in enumerate(members):
+            if isinstance(member, str) and member.lstrip().upper().startswith("MATCH"):
+                if parse_match_policy(member) is None:
+                    raise ValueError(f"Mihomo: sub-rule {name!r} has a malformed MATCH: {member!r}")
+                terminal.append(index)
+        if not terminal or terminal != [len(members) - 1]:
+            raise ValueError(f"Mihomo: sub-rule {name!r} MATCH must be the unique final member")
     _check_provider_artifacts(root, config)
     for raw in config.get("rules", []):
         if not isinstance(raw, str): continue

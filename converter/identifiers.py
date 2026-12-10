@@ -8,7 +8,7 @@ from pathlib import Path
 # Safe identifier: alphanumeric, dots, _, dashes.
 # Explicitly rejects: empty, '.', '..', '/', '\', control characters, whitespace.
 ARTIFACT_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-MAX_ARTIFACT_NAME = 200
+MAX_ARTIFACT_NAME = 230
 WINDOWS_RESERVED = frozenset(
     {"CON", "PRN", "AUX", "NUL"}
     | {f"COM{index}" for index in range(1, 10)}
