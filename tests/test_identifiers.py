@@ -27,6 +27,8 @@ class IdentifiersTest(unittest.TestCase):
         self.assertNotEqual(windows_path_key("ruleset/İ.mrs"), windows_path_key("ruleset/i\u0307.mrs"))
         self.assertEqual(windows_path_key(r"ruleset//A.mrs."), windows_path_key(r"ruleset/a.mrs"))
         self.assertEqual(windows_path_key("C:/path/A.mrs"), windows_path_key(r"c:\path\a.mrs"))
+        self.assertNotEqual(windows_path_key("C:/path/A.mrs"), windows_path_key("D:/path/A.mrs"))
+        self.assertEqual(windows_path_key("ruleset/É.mrs"), windows_path_key("ruleset/é.mrs"))
 
     def test_invalid_artifact_identifiers(self):
         invalid_cases = [

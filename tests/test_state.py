@@ -47,6 +47,17 @@ class StateTest(unittest.TestCase):
         self.assertEqual(refreshed["rule-providers"], {"Custom": custom, "A": new_a, "C": new_c})
         self.assertEqual(refreshed["rules"], ["RULE-SET,A,DIRECT", "RULE-SET,C,Proxy", "MATCH,DIRECT"])
 
+    def test_refresh_rejects_changed_managed_match(self):
+        old_a = self._provider("A")
+        previous = self._manifest({"A": old_a})
+        previous["inputs"] = {"rules": ["MATCH,Proxy"], "sub_rules": {}}
+        with self.assertRaisesRegex(SystemExit, "managed plain rules"):
+            refresh_complete_config(
+                {"rule-providers": {"A": old_a}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Proxy"]},
+                {"rule-providers": {"A": self._provider("A", "new")}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Other"]},
+                previous, self.BASE_URL,
+            )
+
     def test_refresh_detects_casefold_path_collision(self):
         old_a = self._provider("A", "a")
         new_a = {**self._provider("A", "a"), "path": "./ruleset//a.mrs"}
