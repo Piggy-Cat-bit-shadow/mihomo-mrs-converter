@@ -173,6 +173,21 @@ def refresh_complete_config(
         *retained_rules[:insert_at], *new_rulesets, *retained_rules[insert_at:]
     ]
 
+    old_sub_rules = complete_config.get("sub-rules") or {}
+    final_sub_rules = final_config.get("sub-rules") or {}
+    for rule in new_rulesets:
+        upper = rule.upper()
+        marker = "SUB-RULE,"
+        position = upper.find(marker)
+        while position >= 0:
+            rest = rule[position + len(marker):].lstrip("(")
+            name = rest.split(")", 1)[0].split(",", 1)[0].strip()
+            if not name or name not in old_sub_rules:
+                raise SystemExit(f"refreshed rules reference missing SUB-RULE: {name!r}")
+            if old_sub_rules[name] != final_sub_rules.get(name):
+                raise SystemExit(f"complete-config SUB-RULE definition differs from generated rules: {name!r}")
+            position = upper.find(marker, position + len(marker))
+
     referenced = {name for rule in iter_all_rules(refreshed) for name in find_ruleset_refs(rule)}
     missing = referenced - set(refreshed_providers)
     if missing:

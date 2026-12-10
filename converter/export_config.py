@@ -45,8 +45,12 @@ def load_export_profile(path: Path | None) -> ExportProfile:
     if not isinstance(groups_raw, dict) or not groups_raw:
         raise SystemExit(f"{path}: dns.groups must be a non-empty mapping")
     groups: dict[str, frozenset[str]] = {}
+    folded_names: set[str] = set()
     for name, raw in groups_raw.items():
         validate_artifact_id(name, f"{path}: dns.groups name {name!r}")
+        if name.casefold() in folded_names:
+            raise SystemExit(f"{path}: dns group names must be unique case-insensitively: {name!r}")
+        folded_names.add(name.casefold())
         roles = raw.get("roles") if isinstance(raw, dict) else raw
         if not isinstance(roles, list) or not roles or not all(isinstance(role, str) and role for role in roles):
             raise SystemExit(f"{path}: dns.groups entries require a non-empty roles list")

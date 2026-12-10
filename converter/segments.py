@@ -83,6 +83,15 @@ def _prefix(source: str, index: int) -> str:
     return f"{source}[{index}]"
 
 
+def _validate_plain_text(value: str, context: str) -> None:
+    if not value:
+        raise SystemExit(f"{context}: must be non-empty")
+    if any(char in value for char in "\n\r\t\x00"):
+        raise SystemExit(f"{context}: control characters are not allowed")
+    if '"' in value:
+        raise SystemExit(f"{context}: double quotes are not allowed")
+
+
 def _block_rules(
     source: str, index: int, raw: Any, providers: Collection[str]
 ) -> tuple[tuple[str, ...], tuple[str, str], tuple[str, str]]:
@@ -191,20 +200,27 @@ def parse_segments(
                 raise SystemExit(
                     f"{_prefix(source, index)}: plain rule kind {kind!r} is not supported across clients"
                 )
+            if len(parts) >= 2:
+                _validate_plain_text(parts[-1], f"{_prefix(source, index)} policy")
             if kind in {"DOMAIN", "DOMAIN-SUFFIX"}:
                 if len(parts) != 3 or not parts[1] or not parts[2]:
                     raise SystemExit(f"{_prefix(source, index)}: {kind} needs exactly value and policy: {item!r}")
+                _validate_plain_text(parts[1], f"{_prefix(source, index)} {kind} value")
             elif kind == "DOMAIN-KEYWORD":
-                if len(parts) < 3 or not ",".join(parts[1:-1]).strip() or not parts[-1]:
-                    raise SystemExit(f"{_prefix(source, index)}: DOMAIN-KEYWORD needs value and policy: {item!r}")
+                if len(parts) != 3 or not parts[1] or not parts[2]:
+                    raise SystemExit(f"{_prefix(source, index)}: DOMAIN-KEYWORD needs exactly value and policy: {item!r}")
+                _validate_plain_text(parts[1], f"{_prefix(source, index)} DOMAIN-KEYWORD value")
             elif kind in {"IP-CIDR", "IP-CIDR6"}:
                 modifiers = [part.lower() for part in parts[3:]]
                 if len(parts) < 3 or not parts[1] or not parts[2] or any(modifier != "no-resolve" for modifier in modifiers):
                     raise SystemExit(f"{_prefix(source, index)}: unsupported {kind} rule: {item!r}")
                 try:
-                    ipaddress.ip_network(parts[1], strict=False)
+                    network = ipaddress.ip_network(parts[1], strict=False)
                 except ValueError as exc:
                     raise SystemExit(f"{_prefix(source, index)}: invalid CIDR in {kind}: {item!r}") from exc
+                expected_version = 4 if kind == "IP-CIDR" else 6
+                if network.version != expected_version:
+                    raise SystemExit(f"{_prefix(source, index)}: {kind} requires an IPv{expected_version} CIDR: {item!r}")
             elif kind == "NETWORK":
                 if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"} or not parts[2]:
                     raise SystemExit(f"{_prefix(source, index)}: unsupported NETWORK rule: {item!r}")

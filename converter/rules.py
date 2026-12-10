@@ -188,6 +188,8 @@ def find_ruleset_refs(rule: Any) -> list[str]:
     """Find provider names in a rule, including parenthesized Mihomo expressions."""
     if not isinstance(rule, str):
         return []
+    if parse_match_policy(rule) is not None:
+        return []
     references: list[str] = []
 
     def collect(parts: list[str], _wrapped: bool) -> None:
@@ -339,13 +341,13 @@ def parse_match_policy(rule: Any) -> str | None:
     """
     if not isinstance(rule, str):
         return None
+    if any(char in rule for char in "\n\r\t\x00"):
+        return None
     head, separator, tail = rule.strip().partition(",")
     if not separator or head.strip().upper() != "MATCH":
         return None
     policy = tail.strip()
     if not policy or "," in policy or '"' in policy:
-        return None
-    if "\n" in policy or "\r" in policy or "\t" in policy:
         return None
     if policy.startswith("'") and policy.endswith("'"):
         return None
@@ -356,6 +358,9 @@ def rule_policy(raw: Any) -> str | None:
     """Return a rule's routing policy using the shared Mihomo parser."""
     if not isinstance(raw, str):
         return None
+    matched = parse_match_policy(raw)
+    if matched is not None:
+        return matched
     try:
         reference = parse_ruleset_reference(raw)
     except SystemExit:

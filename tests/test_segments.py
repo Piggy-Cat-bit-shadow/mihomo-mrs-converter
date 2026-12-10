@@ -122,6 +122,20 @@ class ParseSegmentsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
             self.parse([seg(["RULE-SET,A,Proxy"]), "SUB-RULE,(DOMAIN,plain.example),Missing", "MATCH,DIRECT"])
 
+    def test_plain_rule_text_and_address_family_are_validated(self):
+        with self.assertRaisesRegex(SystemExit, "exactly value and policy"):
+            self.parse(["DOMAIN-KEYWORD,a,DIRECT,extra", "MATCH,DIRECT"])
+        with self.assertRaisesRegex(SystemExit, "control characters"):
+            self.parse(["DOMAIN,a\nb,DIRECT", "MATCH,DIRECT"])
+        with self.assertRaisesRegex(SystemExit, "requires an IPv4 CIDR"):
+            self.parse(["IP-CIDR,2001:db8::/32,DIRECT", "MATCH,DIRECT"])
+        with self.assertRaisesRegex(SystemExit, "requires an IPv6 CIDR"):
+            self.parse(["IP-CIDR6,192.0.2.0/24,DIRECT", "MATCH,DIRECT"])
+
+    def test_match_policy_parentheses_are_literal(self):
+        plan = self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,Proxy (test)"])
+        self.assertEqual(plan.rules[-1], "MATCH,Proxy (test)")
+
     def test_match_policy_free_text_is_preserved(self):
         plan = self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,Joe's Proxy"])
         self.assertEqual(plan.rules[-1], "MATCH,Joe's Proxy")

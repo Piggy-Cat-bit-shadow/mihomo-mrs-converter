@@ -15,6 +15,10 @@ from .yamlio import dump_yaml, load_yaml_unique
 def validate_mihomo(binary: str, config: dict) -> None:
     policies = set(config.get("sub-rules", {}))
     for value in iter_all_rules(config):
+        match_policy = parse_match_policy(value)
+        if match_policy is not None:
+            policies.add(match_policy)
+            continue
         policy = rule_policy(value)
         if policy and policy.lower() != "no-resolve":
             policies.add(policy.strip("()"))

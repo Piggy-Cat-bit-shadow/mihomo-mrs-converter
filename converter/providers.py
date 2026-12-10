@@ -145,7 +145,7 @@ def prefetch_provider_texts(
             effective_limit = min(positive) if positive else net.MAX_PROVIDER_BYTES
             if cache_path.stat().st_size > effective_limit:
                 raise RuntimeError(f"provider response exceeds {effective_limit} bytes: {url}")
-            memory_cache[key] = cache_path.read_text(encoding="utf-8")
+            memory_cache[key] = cache_path.read_text(encoding="utf-8-sig")
             disk_hits += 1
     elif disk_cache_dir:
         for key, (url, headers, _names, limits) in requests.items():
@@ -158,7 +158,7 @@ def prefetch_provider_texts(
                 meta = net._read_cache_meta(cache_path)
                 if "body_sha256" in meta and hashlib.sha256(cache_path.read_bytes()).hexdigest() != meta["body_sha256"]:
                     continue
-                memory_cache[key] = cache_path.read_text(encoding="utf-8")
+                memory_cache[key] = cache_path.read_text(encoding="utf-8-sig")
                 disk_hits += 1
     pending: list[tuple[RequestKey, RequestEntry]] = [(key, request) for key, request in requests.items() if key not in memory_cache]
 

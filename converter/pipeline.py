@@ -143,6 +143,11 @@ def build(config: BuildConfig) -> dict[str, Any]:
         for provider in optimized.providers
         if provider.segment in segment_roles_map
     }
+    for group, roles in export_profile.dns_groups.items():
+        if roles <= present_roles and not (dns_views[group].domains or dns_views[group].classical):
+            raise SystemExit(
+                f"DNS group {group!r} has no domain rules for role(s): {', '.join(sorted(roles))}"
+            )
 
 
     previous = read_managed_manifest(config.dist)

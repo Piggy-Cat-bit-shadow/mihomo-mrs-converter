@@ -83,8 +83,16 @@ def _rebuild(
         provider_cache=provider_cache,
         provider_cache_only=True,
     )
-    with contextlib.redirect_stdout(io.StringIO()):
-        build(config)
+    previous_offline = os.environ.get("CONVERTER_OFFLINE")
+    os.environ["CONVERTER_OFFLINE"] = "1"
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            build(config)
+    finally:
+        if previous_offline is None:
+            os.environ.pop("CONVERTER_OFFLINE", None)
+        else:
+            os.environ["CONVERTER_OFFLINE"] = previous_offline
 
 
 def audit_production(
@@ -123,7 +131,7 @@ def audit_production(
         )
         if not cache_path.exists():
             raise ValueError(f"provider cache is missing for locked input {name}: {cache_path}")
-        actual = hashlib.sha256(cache_path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+        actual = hashlib.sha256(cache_path.read_text(encoding="utf-8-sig").encode("utf-8")).hexdigest()
         if actual != digest:
             raise ValueError(f"provider cache changed for locked input {name}: {actual} != {digest}")
     geolite_assets = inputs.get("geolite2_assets")

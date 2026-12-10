@@ -231,7 +231,7 @@ def fetch_text(
         if cache_only:
             if cache_path.stat().st_size > effective_limit:
                 raise RuntimeError(f"provider response exceeds {effective_limit} bytes: {url}")
-            body = cache_path.read_text(encoding="utf-8")
+            body = cache_path.read_text(encoding="utf-8-sig")
             memory_cache[cache_key] = body
             return body
         meta = _read_cache_meta(cache_path)
@@ -242,7 +242,7 @@ def fetch_text(
         if body_ok:
             if cache_path.stat().st_size > effective_limit:
                 raise RuntimeError(f"provider response exceeds {effective_limit} bytes: {url}")
-            body = cache_path.read_text(encoding="utf-8")
+            body = cache_path.read_text(encoding="utf-8-sig")
             memory_cache[cache_key] = body
             return body
     if cache_only:

@@ -168,7 +168,6 @@ def _default_asn_resolver(asns: set[str]) -> dict[str, list[str]]:
         raise SingBoxExportError("ASN database download failed")
 
     cache_root = Path(os.environ.get("GEOLITE2_CACHE_DIR", ".cache/geolite2")) / GEOLITE2_RELEASE
-    index_path = cache_root / ASN_INDEX_FILENAME
     manifest = {asset["name"]: asset["sha256"] for asset in GEOLITE2_ASSETS}
 
     def valid_metadata(value: Any) -> dict[str, Any] | None:
@@ -201,9 +200,7 @@ def _default_asn_resolver(asns: set[str]) -> dict[str, list[str]]:
         return valid, missing
 
     # Always derive requested ASN prefixes from the pinned CSV assets.  The
-    # sparse JSON index is only a performance cache and is never trusted for
-    # routing data, so a tampered or stale index cannot affect the output.
-    sparse_index: dict[str, list[str]] = {}
+    # sparse JSON index is no longer written or trusted for routing data.
     cached: dict[str, list[str]] = {}
     missing: set[str] = set(asns)
     if timing is not None:
@@ -253,33 +250,10 @@ def _default_asn_resolver(asns: set[str]) -> dict[str, list[str]]:
         with timed("Sing-box ASN matched CIDR parse"):
             for asn, network in matched_networks:
                 new_entries[asn].append(str(ipaddress.ip_network(network, strict=False)))
-    cache_root.mkdir(parents=True, exist_ok=True)
-    retained_entries = {asn: networks for asn, networks in sparse_index.items() if asn not in missing}
-    index_payload = {
-        "version": ASN_INDEX_VERSION,
-        "release": GEOLITE2_RELEASE,
-        "assets": {asset["name"]: asset["sha256"] for asset in GEOLITE2_ASSETS},
-        "asns": {
-            asn: list(dict.fromkeys(retained_entries.get(asn, []) + new_entries.get(asn, [])))
-            for asn in sorted(set(retained_entries) | set(new_entries))
-        },
-    }
-    with timed("Sing-box ASN cache write"):
-        temporary = index_path.with_name(f".{index_path.name}.tmp")
-        try:
-            with temporary.open("w", encoding="utf-8") as handle:
-                json.dump(index_payload, handle, ensure_ascii=False, separators=(",", ":"))
-                handle.write("\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, index_path)
-        finally:
-            temporary.unlink(missing_ok=True)
     if timing is not None:
         timing.notes["GeoLite2 assets"] = f"{cache_hits} cache hits / {downloads} downloads"
-        timing.notes["ASN index"] = f"sparse cache, {index_path.stat().st_size} bytes"
         timing.notes["ASN CSV"] = f"rows scanned: {rows_scanned}, matched rows: {matched_rows}, new ASNs: {len(new_entries)}"
-    result = {asn: list(retained_entries.get(asn, []) + new_entries.get(asn, [])) for asn in asns}
+    result = {asn: list(new_entries.get(asn, [])) for asn in asns}
     result = {asn: list(dict.fromkeys(networks)) for asn, networks in result.items()}
     missing_asns = sorted(asn for asn, networks in result.items() if not networks)
     if missing_asns:
