@@ -319,13 +319,8 @@ def parse_egern_sub_rule_members(members: Any) -> list[tuple[str, str]] | None:
             parsed.append(("match", match_policy))
             continue
         network = parse_egern_network_rule(member)
-        parts = split_top_level_commas(member)
         if network is not None:
             parsed.append(network)
-        elif len(parts) == 2 and parts[0].upper() == "MATCH" and parts[1]:
-            if index != len(members) - 1:
-                return None
-            parsed.append(("match", parts[1]))
         else:
             return None
     return parsed

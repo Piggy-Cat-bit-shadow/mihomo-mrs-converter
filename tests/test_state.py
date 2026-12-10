@@ -47,6 +47,37 @@ class StateTest(unittest.TestCase):
         self.assertEqual(refreshed["rule-providers"], {"Custom": custom, "A": new_a, "C": new_c})
         self.assertEqual(refreshed["rules"], ["RULE-SET,A,DIRECT", "RULE-SET,C,Proxy", "MATCH,DIRECT"])
 
+    def test_refresh_detects_casefold_path_collision(self):
+        old_a = self._provider("A", "a")
+        new_a = {**self._provider("A", "a"), "path": "./ruleset//a.mrs"}
+        custom = {**self._provider("Custom", "a"), "path": "./ruleset/A.MRS"}
+        with self.assertRaisesRegex(SystemExit, "paths collide"):
+            refresh_complete_config(
+                {"rule-providers": {"A": old_a, "Custom": custom}, "rules": ["RULE-SET,A,DIRECT"]},
+                {"rule-providers": {"A": new_a}, "rules": ["RULE-SET,A,DIRECT"]},
+                self._manifest({"A": old_a}), self.BASE_URL,
+            )
+
+    def test_refresh_detects_windows_equivalent_provider_paths(self):
+        canonical = {**self._provider("A", "a"), "path": "./ruleset/Shared.mrs"}
+        variants = (
+            "./ruleset//Shared.mrs",
+            "./ruleset/./Shared.mrs",
+            "./ruleset/Shared.mrs.",
+            "./ruleset/Shared.mrs ",
+            "./ruleset./Shared.mrs",
+            ".\\RULESET\\shared.MRS",
+        )
+        for variant in variants:
+            duplicate = {**self._provider("B", "b"), "path": variant}
+            with self.subTest(variant=variant):
+                with self.assertRaisesRegex(SystemExit, "paths collide"):
+                    refresh_complete_config(
+                        {"rule-providers": {"A": canonical, "B": duplicate}, "rules": []},
+                        {"rule-providers": {}, "rules": []},
+                        None, self.BASE_URL,
+                    )
+
     def test_refresh_detects_unmanaged_collision(self):
         custom = self._provider("Global-domain", "custom")
         with self.assertRaisesRegex(SystemExit, "collide with unmanaged"):

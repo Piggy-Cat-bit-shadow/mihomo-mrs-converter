@@ -1,6 +1,7 @@
 """Unified artifact and segment identifier validation and filesystem containment."""
 from __future__ import annotations
 
+import ntpath
 import re
 from pathlib import Path
 
@@ -53,6 +54,19 @@ def validate_artifact_id(name: str, context: str = "artifact identifier") -> str
     if not ARTIFACT_ID_RE.fullmatch(name):
         raise SystemExit(f"{context}: contains unsupported characters: {name!r}")
     return name
+
+
+def windows_path_key(path: str) -> str:
+    """Return a comparison key for the path as Windows resolves it.
+
+    Provider paths are published in the config and opened on the consumer
+    host, so collisions must be detected even when the converter runs on a
+    case-sensitive filesystem.  Windows ignores separators, case, repeated
+    separators, "." components, and trailing dots or spaces in each component.
+    """
+    normalized = ntpath.normpath(path.replace("/", "\\"))
+    trimmed = "\\".join(component.rstrip(" .") for component in normalized.split("\\"))
+    return ntpath.normpath(trimmed).casefold()
 
 
 def ensure_path_within(target: Path, expected_root: Path, context: str = "output path") -> Path:

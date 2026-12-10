@@ -157,7 +157,7 @@ class GeoLiteTest(unittest.TestCase):
 
     def test_pinned_asset_checksum_failure_is_closed(self):
         assets = ({"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": "0" * 64},)
-        with patch("converter.exporters.singbox.GEOLITE2_ASSETS", assets), patch(
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": tmp}), patch("converter.exporters.singbox.GEOLITE2_ASSETS", assets), patch(
             "converter.exporters.singbox.urllib.request.urlopen",
             return_value=Response(b"network,autonomous_system_number\n192.0.2.0/24,64512\n"),
         ):

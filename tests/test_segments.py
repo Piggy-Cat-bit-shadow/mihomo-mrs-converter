@@ -131,6 +131,11 @@ class ParseSegmentsTest(unittest.TestCase):
         validate_sub_rules({"AI": ["NETWORK,UDP,REJECT", "MATCH,Proxy ("]})
         self.assertEqual(parse_egern_sub_rule_members(["NETWORK,UDP,REJECT", "MATCH,Proxy ("]), [("udp", "REJECT"), ("match", "Proxy (")])
 
+    def test_sub_rule_match_with_comma_in_parentheses_is_rejected(self):
+        self.assertIsNone(parse_egern_sub_rule_members(["MATCH,(Proxy,West)"]))
+        with self.assertRaisesRegex(ValueError, "invalid MATCH"):
+            validate_sub_rules({"AI": ["MATCH,(Proxy,West)"]})
+
     def test_plain_rule_text_and_address_family_are_validated(self):
         with self.assertRaisesRegex(SystemExit, "exactly value and policy"):
             self.parse(["DOMAIN-KEYWORD,a,DIRECT,extra", "MATCH,DIRECT"])

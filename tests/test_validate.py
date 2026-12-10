@@ -90,5 +90,26 @@ class ValidateTest(unittest.TestCase):
                 validate_final_config(dist, config)
 
 
+    def test_validate_final_config_rejects_windows_equivalent_duplicate_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            for variant in (
+                "./ruleset//same.mrs",
+                "./ruleset/./same.mrs",
+                "./ruleset/same.mrs.",
+                "./RULESET/SAME.MRS",
+            ):
+                config = {
+                    "rule-providers": {
+                        "A": {"type": "http", "behavior": "domain", "format": "mrs", "url": "https://x/a.mrs", "path": "./ruleset/same.mrs"},
+                        "B": {"type": "http", "behavior": "domain", "format": "mrs", "url": "https://x/b.mrs", "path": variant},
+                    },
+                    "rules": ["RULE-SET,A,DIRECT", "RULE-SET,B,DIRECT"],
+                }
+                with self.subTest(variant=variant):
+                    with self.assertRaisesRegex(ValueError, "duplicate provider path"):
+                        validate_final_config(dist, config)
+
+
 if __name__ == "__main__":
     unittest.main()

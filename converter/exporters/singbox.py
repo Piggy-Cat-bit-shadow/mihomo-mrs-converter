@@ -228,8 +228,8 @@ def _default_asn_resolver(asns: set[str], offline: bool | None = None) -> dict[s
                 cache_hits += 1
             elif offline:
                 raise SingBoxExportError(f"GeoLite2 asset checksum mismatch for offline replay: {asset['name']}")
-            else:
-                cache_path.unlink()
+            # A corrupt cache is left untouched; the online branch overwrites it
+            # with the verified download, and offline mode fails closed above.
         if raw is None:
             if offline:
                 raise SingBoxExportError(f"GeoLite2 asset is missing for offline replay: {asset['name']}")
@@ -245,8 +245,7 @@ def _default_asn_resolver(asns: set[str], offline: bool | None = None) -> dict[s
             )
         if not offline:
             cache_path.parent.mkdir(parents=True, exist_ok=True)
-            if not cache_path.exists():
-                cache_path.write_bytes(raw)
+            cache_path.write_bytes(raw)
         matched_networks: list[tuple[str, str]] = []
         with timed(f"Sing-box ASN CSV scan {asset['name']}"):
             for row in csv.DictReader(io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8")):

@@ -66,6 +66,48 @@ class ProvidersTest(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(result.texts, {"A": "one", "B": "one", "C": "two"})
 
+    def test_env_offline_forces_cache_only_and_never_fetches(self):
+        providers = {"A": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/rules"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict("os.environ", {"CONVERTER_OFFLINE": "1"}), patch(
+                "converter.providers.net.fetch_text", side_effect=AssertionError("offline build must not fetch")
+            ) as fetch:
+                with self.assertRaisesRegex(RuntimeError, "provider cache is missing"):
+                    prefetch_provider_texts(providers, {"A"}, {}, Path(tmp))
+            fetch.assert_not_called()
+
+    def test_env_offline_reads_valid_cache_without_fetch(self):
+        url = "https://example.invalid/rules"
+        providers = {"A": {"type": "http", "behavior": "domain", "format": "yaml", "url": url}}
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with patch("converter.net.urllib.request.urlopen", return_value=Response(b"payload:\n- example.com\n")):
+                net.fetch_text(url, None, {}, cache)
+            with patch.dict("os.environ", {"CONVERTER_OFFLINE": "1"}), patch(
+                "converter.providers.net.fetch_text", side_effect=AssertionError("offline build must not fetch")
+            ) as fetch:
+                result = prefetch_provider_texts(providers, {"A"}, {}, cache)
+            fetch.assert_not_called()
+            self.assertEqual(result.texts, {"A": "payload:\n- example.com\n"})
+            self.assertEqual(result.downloads, 0)
+            self.assertEqual(result.disk_hits, 1)
+
+    def test_env_offline_rejects_corrupt_cached_body(self):
+        url = "https://example.invalid/rules"
+        providers = {"A": {"type": "http", "behavior": "domain", "format": "yaml", "url": url}}
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            response = Response(b"payload:\n- example.com\n")
+            response.headers["ETag"] = '"v1"'
+            with patch("converter.net.urllib.request.urlopen", return_value=response):
+                net.fetch_text(url, None, {}, cache)
+            path = net.provider_cache_path(cache, url, None)
+            self.assertIn("body_sha256", net._read_cache_meta(path))
+            path.write_text("corrupt", encoding="utf-8")
+            with patch.dict("os.environ", {"CONVERTER_OFFLINE": "1"}):
+                with self.assertRaisesRegex(RuntimeError, "provider cache is corrupt"):
+                    prefetch_provider_texts(providers, {"A"}, {}, cache)
+
     def test_prefetch_failure_is_propagated(self):
         providers = {"A": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/rules"}}
         with patch("converter.providers.net.fetch_text", side_effect=RuntimeError("upstream down")):

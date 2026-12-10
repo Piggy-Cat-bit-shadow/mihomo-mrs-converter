@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .artifacts import write_yaml_atomic
+from .identifiers import windows_path_key
 from .rules import find_ruleset_refs, iter_all_rules, normalize, parse_match_policy, parse_ruleset_reference, split_top_level_commas
 from .yamlio import load_yaml_unique
 
@@ -213,10 +214,7 @@ def refresh_complete_config(
     for name, provider in refreshed_providers.items():
         raw_path = provider.get("path") if isinstance(provider, dict) else None
         if isinstance(raw_path, str):
-            normalized = raw_path.replace("\\", "/").strip()
-            while normalized.startswith("./"):
-                normalized = normalized[2:]
-            folded = normalized.casefold()
+            folded = windows_path_key(raw_path)
             if folded in paths:
                 raise SystemExit(f"complete-config provider paths collide case-insensitively: {name!r}")
             paths.add(folded)

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from .artifacts import generated_artifact_path
-from .identifiers import ensure_path_within
+from .identifiers import ensure_path_within, windows_path_key
 from .rules import find_ruleset_refs, iter_all_rules
 
 
@@ -14,9 +14,10 @@ def _validate(dist: Path, config: dict[str, Any], require_no_orphans: bool) -> N
     used: set[str] = set()
     for name, provider in providers.items():
         path = provider.get("path")
-        if isinstance(path, str) and path in paths:
-            raise ValueError(f"duplicate provider path {path}: {paths[path]}, {name}")
-        if isinstance(path, str): paths[path] = name
+        folded = windows_path_key(path) if isinstance(path, str) else None
+        if folded is not None and folded in paths:
+            raise ValueError(f"duplicate provider path {path}: {paths[folded]}, {name}")
+        if folded is not None: paths[folded] = name
         artifact = generated_artifact_path(dist, provider)
         if artifact is not None:
             ensure_path_within(artifact, dist, f"provider {name} artifact")
