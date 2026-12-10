@@ -79,6 +79,21 @@ def write_managed_manifest(
     return manifest
 
 
+def _canonical_rule(rule: Any) -> str:
+    if not isinstance(rule, str):
+        return repr(rule)
+    match = parse_match_policy(rule)
+    if match is not None:
+        return f"MATCH,{match}"
+    return ",".join(part.strip() for part in split_top_level_commas(rule))
+
+
+def _plain_rules(rules: Any) -> tuple[str, ...]:
+    if not isinstance(rules, list):
+        return ()
+    return tuple(_canonical_rule(rule) for rule in rules if isinstance(rule, str) and not find_ruleset_refs(rule))
+
+
 def refresh_complete_config(
     complete_config: dict[str, Any], final_config: dict[str, Any], previous: dict[str, Any] | None, base_url: str,
 ) -> dict[str, Any]:
@@ -92,6 +107,23 @@ def refresh_complete_config(
     old_rules = complete_config.get("rules") or []
     new_providers = final_config.get("rule-providers") or {}
     new_rules = final_config.get("rules") or []
+    previous_inputs = previous.get("inputs") if isinstance(previous, dict) else None
+    if isinstance(previous_inputs, dict):
+        old_plain = _plain_rules(previous_inputs.get("rules"))
+        new_plain = _plain_rules(new_rules)
+        if old_plain and old_plain != new_plain:
+            complete_plain = {_canonical_rule(rule) for rule in old_rules if isinstance(rule, str)}
+            if complete_plain & set(old_plain):
+                raise SystemExit(
+                    "complete-config refresh cannot update managed plain rules/MATCH; rebuild the complete config"
+                )
+        old_sub_rules = previous_inputs.get("sub_rules")
+        if isinstance(old_sub_rules, dict) and old_sub_rules != (final_config.get("sub-rules") or {}):
+            complete_sub_rules = complete_config.get("sub-rules") or {}
+            if isinstance(complete_sub_rules, dict) and any(name in complete_sub_rules for name in old_sub_rules):
+                raise SystemExit(
+                    "complete-config refresh cannot update managed sub-rules; rebuild the complete config"
+                )
     if not isinstance(old_providers, dict) or not isinstance(old_rules, list):
         raise SystemExit("complete config must contain rule-providers mapping and rules list")
     if not isinstance(new_providers, dict) or not isinstance(new_rules, list):

@@ -24,7 +24,9 @@ class IdentifiersTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alternate data streams"):
             windows_path_key("A.mrs::")
         self.assertNotEqual(windows_path_key(r"ruleset/straße.mrs"), windows_path_key(r"ruleset/strasse.mrs"))
+        self.assertNotEqual(windows_path_key("ruleset/İ.mrs"), windows_path_key("ruleset/i\u0307.mrs"))
         self.assertEqual(windows_path_key(r"ruleset//A.mrs."), windows_path_key(r"ruleset/a.mrs"))
+        self.assertEqual(windows_path_key("C:/path/A.mrs"), windows_path_key(r"c:\path\a.mrs"))
 
     def test_invalid_artifact_identifiers(self):
         invalid_cases = [

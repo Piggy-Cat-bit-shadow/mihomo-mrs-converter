@@ -351,7 +351,7 @@ def parse_match_policy(rule: Any) -> str | None:
     """
     if not isinstance(rule, str):
         return None
-    if any(char in rule for char in "\n\r\t\x00"):
+    if any(ord(char) < 32 for char in rule):
         return None
     head, separator, tail = rule.strip().partition(",")
     if not separator or head.strip().upper() != "MATCH":

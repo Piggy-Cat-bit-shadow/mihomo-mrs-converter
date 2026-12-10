@@ -127,6 +127,14 @@ class ParseSegmentsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "comma is not allowed"):
             self.parse(["DOMAIN,example.test,(Proxy,West)", "MATCH,DIRECT"])
 
+    def test_c0_controls_are_rejected_in_match_and_sub_rules(self):
+        with self.assertRaisesRegex(SystemExit, "no comma or quote"):
+            self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,Pro\x01xy"])
+        with self.assertRaisesRegex(ValueError, "control characters"):
+            validate_sub_rules({"x": ["NETWORK,UDP,Pro\x01xy", "MATCH,DIRECT"]})
+        with self.assertRaisesRegex(ValueError, "control characters"):
+            validate_sub_rules({"x": ["NETWORK,\tUDP,Proxy", "MATCH,DIRECT"]})
+
     def test_block_rule_policy_control_and_comma_are_rejected(self):
         with self.assertRaisesRegex(SystemExit, "comma is not allowed"):
             self.parse([seg(["RULE-SET,A,(Proxy,West)"]), "MATCH,DIRECT"])

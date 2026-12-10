@@ -317,6 +317,8 @@ def validate_sub_rules(sub_rules: Mapping[str, Sequence[str]]) -> None:
         for index, member in enumerate(members):
             if not isinstance(member, str):
                 raise ValueError(f"sub-rules[{name!r}][{index}] must be a string")
+            if any(ord(char) < 32 for char in member):
+                raise ValueError(f"sub-rules[{name!r}][{index}]: control characters are not allowed")
             if member.lstrip().upper().startswith("MATCH"):
                 if parse_match_policy(member) is None:
                     raise ValueError(f"sub-rules[{name!r}][{index}]: invalid MATCH rule: {member!r}")
