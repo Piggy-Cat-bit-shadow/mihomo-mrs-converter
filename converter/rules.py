@@ -203,6 +203,8 @@ def find_ruleset_refs(rule: Any) -> list[str]:
 
 
 def simple_ruleset_wrapper(rule: Any) -> tuple[list[str], str, str] | None:
+    if parse_match_policy(rule) is not None:
+        return None
     """Return direct RULE-SET parts plus a replaceable wrapper template, if simple."""
     if not isinstance(rule, str):
         return None
@@ -470,6 +472,9 @@ def rewrite_rules(rules: Any, replacements: dict[str, list[str]], behaviors: dic
     output: list[Any] = []
     for item in rules:
         if not isinstance(item, str):
+            output.append(item)
+            continue
+        if parse_match_policy(item) is not None:
             output.append(item)
             continue
         wrapper = simple_ruleset_wrapper(item)

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .artifacts import write_yaml_atomic
-from .rules import find_ruleset_refs, iter_all_rules, normalize, parse_ruleset_reference
+from .rules import find_ruleset_refs, iter_all_rules, normalize, parse_match_policy, parse_ruleset_reference, split_top_level_commas
 from .yamlio import load_yaml_unique
 
 MANAGED_STATE_FILENAME = "managed-state.yaml"
@@ -188,11 +188,38 @@ def refresh_complete_config(
             reference = None
         if reference is not None and reference.wrapper_kind == "SUB-RULE":
             sub_rule_names.add(reference.policy)
+    def canonical(members: Any) -> tuple[str, ...]:
+        if not isinstance(members, list):
+            return ()
+        result: list[str] = []
+        for member in members:
+            if not isinstance(member, str):
+                result.append(repr(member))
+                continue
+            match = parse_match_policy(member)
+            if match is not None:
+                result.append(f"MATCH,{match}")
+                continue
+            result.append(",".join(part.strip() for part in split_top_level_commas(member)))
+        return tuple(result)
+
     for name in sub_rule_names:
         if name not in old_sub_rules:
             raise SystemExit(f"refreshed rules reference missing SUB-RULE: {name!r}")
-        if old_sub_rules[name] != final_sub_rules.get(name):
+        if canonical(old_sub_rules[name]) != canonical(final_sub_rules.get(name)):
             raise SystemExit(f"complete-config SUB-RULE definition differs from generated rules: {name!r}")
+
+    paths: set[str] = set()
+    for name, provider in refreshed_providers.items():
+        raw_path = provider.get("path") if isinstance(provider, dict) else None
+        if isinstance(raw_path, str):
+            normalized = raw_path.replace("\\", "/").strip()
+            while normalized.startswith("./"):
+                normalized = normalized[2:]
+            folded = normalized.casefold()
+            if folded in paths:
+                raise SystemExit(f"complete-config provider paths collide case-insensitively: {name!r}")
+            paths.add(folded)
 
     referenced = {name for rule in iter_all_rules(refreshed) for name in find_ruleset_refs(rule)}
     missing = referenced - set(refreshed_providers)

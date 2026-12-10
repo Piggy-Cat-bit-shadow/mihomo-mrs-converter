@@ -220,7 +220,7 @@ def export_loon(
         else:
             parts = split_top_level_commas(raw_rule)
             modifiers: list[str] = []
-            while len(parts) > 2 and parts[-1].lower() in {"no-resolve", "src"}:
+            while len(parts) > 3 and parts[-1].lower() in {"no-resolve", "src"}:
                 modifiers.insert(0, parts.pop())
             policy = parts.pop() if len(parts) >= 3 else ""
             matcher_parts = parts

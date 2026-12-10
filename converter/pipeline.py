@@ -171,7 +171,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
             exporter_calls: dict[str, tuple[str, Any, tuple[Any, ...]]] = {
                 "egern": ("Egern export", export_egern, (optimized, views, publish_dist, config.base_url, export_profile.egern_policy_map, export_profile.allowed_unsupported.get("egern", frozenset()))),
                 "loon": ("Loon export", export_loon, (optimized, views, publish_dist, config.base_url, export_profile.allowed_unsupported.get("loon", frozenset()))),
-                "singbox": ("Sing-box route export", export_singbox, (optimized, publish_dist, config.base_url, config.sing_box_bin, None, export_profile.singbox_policy_map, config.provider_cache_only)),
+                "singbox": ("Sing-box route export", export_singbox, (optimized, publish_dist, config.base_url, config.sing_box_bin, None, export_profile.singbox_policy_map, config.provider_cache_only or None)),
                 "singbox-dns": ("Sing-box DNS export", export_singbox_dns, (dns_views, publish_dist, config.sing_box_bin)),
                 "dns": ("DNS export", export_dns, (dns_views, publish_dist, config.mihomo_bin, required_roles, present_roles)),
             }
@@ -208,6 +208,8 @@ def build(config: BuildConfig) -> dict[str, Any]:
             inputs: dict[str, Any] = {
                 "providers": input_hashes,
                 "dns_groups": {group: sorted(roles) for group, roles in export_profile.dns_groups.items()},
+                "rules": final.get("rules"),
+                "sub_rules": final.get("sub-rules"),
             }
             if required_asns:
                 inputs["geolite2_assets"] = {asset["name"]: asset["sha256"] for asset in GEOLITE2_ASSETS}

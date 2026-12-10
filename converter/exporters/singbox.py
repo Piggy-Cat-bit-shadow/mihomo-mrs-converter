@@ -27,7 +27,7 @@ from typing import Any, Callable, Iterable, Mapping
 from ..data_sources import GEOLITE2_ASSETS, GEOLITE2_RELEASE
 from ..model import Provider
 from ..net import read_capped_response as _read_capped, retry_after_seconds, ssl_context
-from ..rules import COMMA_TEXT_KINDS, parse_ruleset_reference, rule_text_value, simple_ruleset_wrapper, split_top_level_commas
+from ..rules import COMMA_TEXT_KINDS, parse_match_policy, parse_ruleset_reference, rule_text_value, simple_ruleset_wrapper, split_top_level_commas
 from ..timing import BuildTiming, activate, current_timing, observe_external, timed
 from ..views import DnsView
 from .singbox_srs import canonicalize_decompiled_rules as _canonicalize_decompiled_rules
@@ -243,9 +243,10 @@ def _default_asn_resolver(asns: set[str], offline: bool | None = None) -> dict[s
                 f"GeoLite2 asset checksum mismatch for {asset['name']}: "
                 f"expected {asset['sha256']}, got {actual_sha256}"
             )
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        if not cache_path.exists():
-            cache_path.write_bytes(raw)
+        if not offline:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            if not cache_path.exists():
+                cache_path.write_bytes(raw)
         matched_networks: list[tuple[str, str]] = []
         with timed(f"Sing-box ASN CSV scan {asset['name']}"):
             for row in csv.DictReader(io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8")):
@@ -359,6 +360,9 @@ def _groups(optimized: Any) -> list[dict[str, Any]]:
     current: dict[str, Any] | None = None
     segments_by_provider = optimized.provider_segments()
     for index, raw in enumerate(optimized.rules):
+        if parse_match_policy(raw) is not None:
+            current = None
+            continue
         wrapper = simple_ruleset_wrapper(raw)
         if wrapper is None:
             current = None
@@ -394,6 +398,12 @@ def _subrule_actions(sub_rules: dict[str, Any], name: str, policy_map: dict[str,
         raise SingBoxExportError(f"SUB-RULE {name!r} is not defined")
     actions: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for index, raw in enumerate(members):
+        match_policy = parse_match_policy(raw)
+        if match_policy is not None:
+            if index != len(members) - 1:
+                raise SingBoxExportError(f"sub-rules[{name!r}][{index}]: MATCH must be the terminal member")
+            actions.append(({}, _policy_action(match_policy, policy_map)))
+            continue
         parts = split_top_level_commas(raw)
         if len(parts) == 3 and parts[0].upper() == "NETWORK" and parts[1].upper() in {"TCP", "UDP"}:
             actions.append(({"network": [parts[1].lower()]}, _policy_action(parts[2], policy_map)))
@@ -420,17 +430,18 @@ def _route_rules(
     for index, raw in enumerate(optimized.rules):
         if not isinstance(raw, str):
             raise SingBoxExportError(f"rules[{index}]: rule must be a string")
-        parts = split_top_level_commas(raw)
-        kind = parts[0].upper() if parts else ""
-        if kind == "MATCH":
-            if index != len(optimized.rules) - 1 or len(parts) != 2:
-                raise SingBoxExportError(f"rules[{index}]: MATCH must be terminal and have one policy")
-            action = _policy_action(parts[1], policy_map)
+        match_policy = parse_match_policy(raw)
+        if match_policy is not None:
+            if index != len(optimized.rules) - 1:
+                raise SingBoxExportError(f"rules[{index}]: MATCH must be terminal")
+            action = _policy_action(match_policy, policy_map)
             if action["action"] == "route":
                 final = action["outbound"]
             else:
                 rules.append(action)
             continue
+        parts = split_top_level_commas(raw)
+        kind = parts[0].upper() if parts else ""
         group = by_index.get(index)
         if group is not None:
             if index != group["indexes"][0]:
@@ -454,7 +465,7 @@ def _route_rules(
         policy_index = len(parts) - 1
         modifiers: list[str] = []
         # Current project format places modifiers after the policy.
-        while policy_index > 1 and parts[policy_index].lower() in {"no-resolve", "src"}:
+        while policy_index > 2 and parts[policy_index].lower() in {"no-resolve", "src"}:
             modifiers.insert(0, parts[policy_index])
             policy_index -= 1
         policy = parts[policy_index]

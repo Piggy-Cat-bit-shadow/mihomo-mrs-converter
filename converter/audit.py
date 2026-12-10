@@ -30,6 +30,10 @@ def validate_mihomo(binary: str, config: dict) -> None:
                 if plain_policy and plain_policy.lower() != "no-resolve":
                     policies.add(plain_policy)
                 continue
+        if reference is not None:
+            if reference.policy and reference.policy.lower() != "no-resolve":
+                policies.add(reference.policy)
+            continue
         policy = rule_policy(value)
         if policy and policy.lower() != "no-resolve":
             policies.add(policy.strip("()"))

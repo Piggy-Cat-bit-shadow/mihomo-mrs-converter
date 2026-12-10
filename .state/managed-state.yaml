@@ -165,7 +165,28 @@ inputs:
     Global:
     - ai
     - global
+  rules:
+  - RULE-SET,Lan-Direct-domain,DIRECT
+  - RULE-SET,Lan-Direct-classical,DIRECT,no-resolve
+  - RULE-SET,Lan-Direct-ip,DIRECT,no-resolve
+  - RULE-SET,ChinaMax-domain-China-domain,DIRECT
+  - RULE-SET,ChinaMax-domain-China-classical,DIRECT,no-resolve
+  - RULE-SET,ChinaMax-domain-China-ip,DIRECT,no-resolve
+  - RULE-SET,Steam-Global-domain,🌍 国外流量
+  - RULE-SET,Steam-Global-classical,🌍 国外流量,no-resolve
+  - RULE-SET,Steam-Global-ip,🌍 国外流量,no-resolve
+  - SUB-RULE,(RULE-SET,me-pure-AI-domain),AI-Routing
+  - SUB-RULE,(RULE-SET,me-pure-AI-classical,no-resolve),AI-Routing
+  - SUB-RULE,(RULE-SET,me-pure-AI-ip,no-resolve),AI-Routing
+  - RULE-SET,GoogleEarth-Global-domain,🌍 国外流量
+  - RULE-SET,GoogleEarth-Global-classical,🌍 国外流量,no-resolve
+  - RULE-SET,GoogleEarth-Global-ip,🌍 国外流量,no-resolve
+  - MATCH,🌍 国外流量
+  sub_rules:
+    AI-Routing:
+    - NETWORK,UDP,REJECT
+    - MATCH,🤖 AI
   geolite2_assets:
     GeoLite2-ASN-Blocks-IPv4.csv: c00d327f3f8b54c64bf66265e3461501a915edb87cc082497e85c096995a4454
     GeoLite2-ASN-Blocks-IPv6.csv: 09076ae7734fd1e5eb6864950af49a690e4d7edaa72023d8c3df3f82f21a0fb9
-generation: 23871e1c5270f26dfe9c9a7d801832e5207c5b330eb151775498ddbf1d2d5fb8
+generation: 3d2ce53fa51215aa1b55c8f02a76cbe32bb270f647797a061ac14082f865d126

@@ -190,6 +190,8 @@ def parse_segments(
                 items.append(item)
                 flat.append(item)
                 continue
+            if any(ord(char) < 32 for char in item):
+                raise SystemExit(f"{_prefix(source, index)}: control characters are not allowed")
             parts = split_top_level_commas(item)
             kind = parts[0].strip().upper() if parts else ""
             if find_ruleset_refs(item) or kind in {"RULE-SET", "SUB-RULE"}:
@@ -218,8 +220,8 @@ def parse_segments(
                 if cidr.count("/") != 1 or "%" in cidr:
                     raise SystemExit(f"{_prefix(source, index)}: {kind} requires address/prefix: {item!r}")
                 address, prefix = cidr.split("/", 1)
-                if not prefix.isdigit():
-                    raise SystemExit(f"{_prefix(source, index)}: {kind} requires a numeric prefix: {item!r}")
+                if not prefix.isdigit() or (len(prefix) > 1 and prefix.startswith("0")):
+                    raise SystemExit(f"{_prefix(source, index)}: {kind} requires a canonical numeric prefix: {item!r}")
                 try:
                     network = ipaddress.ip_network(cidr, strict=False)
                 except ValueError as exc:
