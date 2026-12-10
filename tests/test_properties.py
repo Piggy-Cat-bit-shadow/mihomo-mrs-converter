@@ -10,7 +10,7 @@ import ipaddress
 import random
 import unittest
 
-from converter.optimize import optimize_config
+from tests.support import optimize as optimize_config
 from converter.payload import dedup_domains, dedup_networks, parse_domain_payload, parse_ipcidr_payload
 from converter.rules import find_ruleset_refs, parse_rule
 from tests.support import normalized, semantic_config

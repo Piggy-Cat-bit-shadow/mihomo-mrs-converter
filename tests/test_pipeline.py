@@ -10,17 +10,11 @@ from converter.model import BuildConfig
 from converter.pipeline import build
 
 
+def block(name, role, rules):
+    return {"segment": {"name": name, "role": role, "rules": list(rules)}}
+
+
 class PipelineTest(unittest.TestCase):
-    @staticmethod
-    def write_segment_names(root: Path) -> Path:
-        path = root / "segment-names.yaml"
-        path.write_text(yaml.safe_dump({"segments": {
-            "Lan": {"name": "Direct", "role": "direct"},
-            "me-pure": {"name": "AI", "role": "ai"},
-            "Scholar-Foreign": {"name": "Global", "role": "global"},
-            "apple": {"name": "China", "role": "china"},
-        }}), encoding="utf-8")
-        return path
 
     def test_prefetch_worker_count_keeps_final_outputs_identical(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -31,7 +25,7 @@ class PipelineTest(unittest.TestCase):
                     "Lan": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/a"},
                     "me-pure": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/b"},
                 },
-                "rules": ["RULE-SET,Lan,DIRECT", "RULE-SET,me-pure,DIRECT", "MATCH,DIRECT"],
+                "rules": [block("Direct", "direct", ["RULE-SET,Lan,DIRECT"]), block("AI", "ai", ["RULE-SET,me-pure,DIRECT"]), "MATCH,DIRECT"],
             }))
             mihomo = shutil.which("mihomo")
             if not mihomo:
@@ -87,7 +81,7 @@ class PipelineTest(unittest.TestCase):
                     "Scholar-Foreign": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/global"},
                 },
                 "sub-rules": {"AI-Routing": ["NETWORK,UDP,REJECT", "MATCH,🤖 AI"]},
-                "rules": ["RULE-SET,Lan,DIRECT", "SUB-RULE,(RULE-SET,me-pure),AI-Routing", "RULE-SET,Scholar-Foreign,AI", "RULE-SET,apple,DIRECT", "MATCH,DIRECT"],
+                "rules": [block("Direct", "direct", ["RULE-SET,Lan,DIRECT"]), block("AI", "ai", ["SUB-RULE,(RULE-SET,me-pure),AI-Routing"]), block("Global", "global", ["RULE-SET,Scholar-Foreign,AI"]), block("China", "china", ["RULE-SET,apple,DIRECT"]), "MATCH,DIRECT"],
             }))
             responses = {
                 "https://example.invalid/direct": "payload:\n- DOMAIN,direct.example\n",
@@ -102,7 +96,6 @@ class PipelineTest(unittest.TestCase):
             with patch("converter.net.fetch_text", side_effect=lambda url, headers, cache: responses[url]):
                 result = build(BuildConfig(
                     input_path, dist, "https://example.invalid/repo/main", mihomo, sing_box,
-                    segment_names=self.write_segment_names(root),
                 ))
             self.assertEqual(len(result["rule-providers"]), 4)
             self.assertFalse(any(path.name.startswith("stage-") for path in dist.rglob("*")))
@@ -128,7 +121,7 @@ class PipelineTest(unittest.TestCase):
                     "Lan": {"type": "http", "behavior": "classical", "format": "yaml", "url": "https://example.invalid/direct"},
                     "me-pure": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/ai"},
                 },
-                "rules": ["RULE-SET,Lan,DIRECT", "RULE-SET,me-pure,AI", "MATCH,DIRECT"],
+                "rules": [block("Direct", "direct", ["RULE-SET,Lan,DIRECT"]), block("AI", "ai", ["RULE-SET,me-pure,AI"]), "MATCH,DIRECT"],
             }))
             responses = {
                 "https://example.invalid/direct": "payload:\n- DOMAIN,direct.example\n",

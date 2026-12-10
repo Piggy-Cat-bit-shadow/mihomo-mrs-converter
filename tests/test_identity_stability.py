@@ -1,87 +1,109 @@
-"""Metamorphic identity tests: unrelated input edits must not rename artifacts.
+"""Identity tests for declared segment blocks.
 
-Segment identity comes from configured anchors (input provider keys), so these
-tests assert the properties the refactor is supposed to guarantee rather than
-the shape of the implementation.
+Identity is the block, not an inferred survivor: renaming a block only renames
+its own artifacts, and reordering blocks does not move names between them.
 """
 import unittest
 
+from converter.model import PlannedBlock
 from converter.optimize import optimize_config
+from converter.segments import parse_segments
 from tests.support import normalized, semantic_config
 
 
-class IdentityStabilityTest(unittest.TestCase):
-    def final(self, providers, rules, mapping):
-        return optimize_config(semantic_config(providers=providers, rules=rules), mapping)
+def mkblock(start, end, name, role, providers, policy="Proxy"):
+    return PlannedBlock(start, end, ("RULE-SET", policy), ("", ""), tuple(providers), name, name, role)
 
+
+class IdentityStabilityTest(unittest.TestCase):
     @staticmethod
     def names(config) -> list[str]:
         return [provider.name for provider in config.providers]
 
-    def test_inserting_an_unrelated_segment_does_not_rename_existing_artifacts(self):
-        baseline = self.final(
-            [normalized("Lan", "Lan-domain", "domain", ["lan.example"]),
-             normalized("me-pure", "me-pure-domain", "domain", ["ai.example"])],
-            ["RULE-SET,Lan-domain,DIRECT", "RULE-SET,me-pure-domain,DIRECT"],
-            {"Lan": "Direct", "me-pure": "AI"},
+    def test_explicit_names_survive_inserting_an_unrelated_block(self):
+        baseline = semantic_config(
+            providers=[
+                normalized("Lan", "Lan-domain", "domain", ["lan.example"]),
+                normalized("me-pure", "me-pure-domain", "domain", ["ai.example"]),
+            ],
+            rules=["RULE-SET,Lan-domain,DIRECT", "RULE-SET,me-pure-domain,Proxy"],
+            blocks=[mkblock(0, 1, "Direct", "direct", ["Lan-domain"], "DIRECT"), mkblock(1, 2, "AI", "ai", ["me-pure-domain"])],
         )
-        self.assertEqual(self.names(baseline), ["Direct-domain", "AI-domain"])
+        self.assertEqual(self.names(optimize_config(baseline)), ["Direct-domain", "AI-domain"])
 
-        inserted = self.final(
-            [normalized("Extra", "Extra-domain", "domain", ["extra.example"]),
-             normalized("Lan", "Lan-domain", "domain", ["lan.example"]),
-             normalized("me-pure", "me-pure-domain", "domain", ["ai.example"])],
-            ["RULE-SET,Extra-domain,REJECT", "RULE-SET,Lan-domain,DIRECT", "RULE-SET,me-pure-domain,DIRECT"],
-            {"Extra": "Extra", "Lan": "Direct", "me-pure": "AI"},
+        inserted = semantic_config(
+            providers=[
+                normalized("Extra", "Extra-domain", "domain", ["extra.example"]),
+                normalized("Lan", "Lan-domain", "domain", ["lan.example"]),
+                normalized("me-pure", "me-pure-domain", "domain", ["ai.example"]),
+            ],
+            rules=["RULE-SET,Extra-domain,REJECT", "RULE-SET,Lan-domain,DIRECT", "RULE-SET,me-pure-domain,Proxy"],
+            blocks=[
+                mkblock(0, 1, "Extra", "reject", ["Extra-domain"], "REJECT"),
+                mkblock(1, 2, "Direct", "direct", ["Lan-domain"], "DIRECT"),
+                mkblock(2, 3, "AI", "ai", ["me-pure-domain"]),
+            ],
         )
-        self.assertEqual(self.names(inserted), ["Extra-domain", "Direct-domain", "AI-domain"])
+        self.assertEqual(self.names(optimize_config(inserted)), ["Extra-domain", "Direct-domain", "AI-domain"])
 
-    def test_changing_one_display_name_only_renames_that_artifact(self):
-        providers = [normalized("Lan", "Lan-domain", "domain", ["lan.example"]),
-                     normalized("me-pure", "me-pure-domain", "domain", ["ai.example"])]
-        rules = ["RULE-SET,Lan-domain,DIRECT", "RULE-SET,me-pure-domain,DIRECT"]
-        before = self.final(providers, rules, {"Lan": "Direct", "me-pure": "AI"})
-        after = self.final(providers, rules, {"Lan": "Direct", "me-pure": "ChatAI"})
+    def test_changing_one_name_only_renames_that_artifact(self):
+        providers = [
+            normalized("Lan", "Lan-domain", "domain", ["lan.example"]),
+            normalized("me-pure", "me-pure-domain", "domain", ["ai.example"]),
+        ]
+        rules = ["RULE-SET,Lan-domain,DIRECT", "RULE-SET,me-pure-domain,Proxy"]
+        before = optimize_config(semantic_config(
+            providers=providers, rules=rules,
+            blocks=[mkblock(0, 1, "Direct", "direct", ["Lan-domain"], "DIRECT"), mkblock(1, 2, "AI", "ai", ["me-pure-domain"])],
+        ))
+        after = optimize_config(semantic_config(
+            providers=providers, rules=rules,
+            blocks=[mkblock(0, 1, "Direct", "direct", ["Lan-domain"], "DIRECT"), mkblock(1, 2, "ChatAI", "ai", ["me-pure-domain"])],
+        ))
         self.assertEqual(self.names(before), ["Direct-domain", "AI-domain"])
         self.assertEqual(self.names(after), ["Direct-domain", "ChatAI-domain"])
         self.assertEqual(before.providers[0].payload, after.providers[0].payload)
 
-    def test_reordering_same_policy_segments_keeps_artifact_names(self):
-        providers = [normalized("me-foreign", "me-foreign-domain", "domain", ["foreign.example"]),
-                     normalized("global", "global-domain", "domain", ["global.example"])]
-        mapping = {"me-foreign": "Global-First", "global": "Global"}
-        forward = self.final(providers, ["RULE-SET,me-foreign-domain,Proxy", "RULE-SET,global-domain,Proxy"], mapping)
-        backward = self.final(providers, ["RULE-SET,global-domain,Proxy", "RULE-SET,me-foreign-domain,Proxy"], mapping)
+    def test_reordering_blocks_keeps_each_name(self):
+        providers = [
+            normalized("me-foreign", "me-foreign-domain", "domain", ["foreign.example"]),
+            normalized("global", "global-domain", "domain", ["global.example"]),
+        ]
+        forward = optimize_config(semantic_config(
+            providers=providers,
+            rules=["RULE-SET,me-foreign-domain,Proxy", "RULE-SET,global-domain,Proxy"],
+            blocks=[mkblock(0, 1, "Global-First", "global", ["me-foreign-domain"]), mkblock(1, 2, "Global", "global", ["global-domain"])],
+        ))
+        backward = optimize_config(semantic_config(
+            providers=providers,
+            rules=["RULE-SET,global-domain,Proxy", "RULE-SET,me-foreign-domain,Proxy"],
+            blocks=[mkblock(0, 1, "Global", "global", ["global-domain"]), mkblock(1, 2, "Global-First", "global", ["me-foreign-domain"])],
+        ))
         self.assertEqual(self.names(forward), ["Global-First-domain", "Global-domain"])
         self.assertEqual(self.names(backward), ["Global-domain", "Global-First-domain"])
-        self.assertEqual(forward.rules, ("RULE-SET,Global-First-domain,Proxy", "RULE-SET,Global-domain,Proxy"))
-        self.assertEqual(backward.rules, ("RULE-SET,Global-domain,Proxy", "RULE-SET,Global-First-domain,Proxy"))
 
     def test_the_same_provider_under_two_policies_is_not_shared(self):
-        provider = normalized("A", "A-domain", "domain", ["shared.example", "a.example"])
-        final = self.final(
-            [provider],
-            ["RULE-SET,A-domain,Proxy", "DOMAIN,barrier.example,DIRECT", "RULE-SET,A-domain,DIRECT"],
-            None,
-        )
-        self.assertEqual(len(final.providers), 2)
-        self.assertNotEqual(final.providers[0].name, final.providers[1].name)
+        final = optimize_config(semantic_config(
+            providers=[normalized("A", "A-domain", "domain", ["shared.example", "a.example"])],
+            rules=["RULE-SET,A-domain,Proxy", "RULE-SET,A-domain,DIRECT"],
+            blocks=[mkblock(0, 1, "First", "global", ["A-domain"]), mkblock(1, 2, "Second", "direct", ["A-domain"], "DIRECT")],
+        ))
+        self.assertEqual(self.names(final), ["First-domain", "Second-domain"])
         self.assertEqual(final.providers[0].payload, final.providers[1].payload)
-        self.assertEqual([rule.split(",")[1] for rule in final.rules if rule.startswith("RULE-SET")], ["merged-segment-01-domain", "merged-segment-02-domain"])
 
-    def test_unnamed_blocks_keep_ordinal_identity_as_documented(self):
-        # Without a configured anchor there is no stable external identity; the
-        # generated name follows route order.  Inserting a block before it
-        # therefore renames it, which is the one documented limitation.
-        providers = [normalized("Extra", "Extra-domain", "domain", ["extra.example"]),
-                     normalized("Lan", "Lan-domain", "domain", ["lan.example"])]
-        mapping = {"Lan": "Direct"}
-        final = self.final(
-            providers,
-            ["RULE-SET,Extra-domain,DIRECT", "DOMAIN,barrier.example,DIRECT", "RULE-SET,Lan-domain,DIRECT"],
-            mapping,
+    def test_derived_name_follows_the_first_rule_set(self):
+        first = parse_segments(
+            [{"segment": {"role": "global", "rules": ["RULE-SET,B,Proxy", "RULE-SET,A,Proxy"]}}],
+            {"A", "B"},
+            source="test",
         )
-        self.assertEqual(self.names(final), ["merged-segment-01-domain", "Direct-domain"])
+        second = parse_segments(
+            [{"segment": {"role": "global", "rules": ["RULE-SET,A,Proxy", "RULE-SET,B,Proxy"]}}],
+            {"A", "B"},
+            source="test",
+        )
+        self.assertEqual(first.blocks[0].name, "B-Global")
+        self.assertEqual(second.blocks[0].name, "A-Global")
 
 
 if __name__ == "__main__":

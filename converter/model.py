@@ -87,17 +87,17 @@ class Provider:
 
 @dataclass(frozen=True)
 class PlannedBlock:
-    """A contiguous block of compatible RULE-SET rules before provider merging."""
+    """A declared segment block: its rules, derived name and semantic role."""
 
     start: int
     end: int
-    ordinal: int
     routing: tuple[str, str]
     wrapper: tuple[str, str]
     providers: tuple[str, ...]
-    sources: tuple[str, ...]
-    segment: str | None
+    segment: str
     name: str
+    role: str
+    reject_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -106,6 +106,7 @@ class SemanticConfig:
 
     providers: tuple[NormalizedProvider, ...]
     rules: tuple[str, ...]
+    blocks: tuple[PlannedBlock, ...] = ()
     sub_rules: dict[str, tuple[str, ...]] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
 
@@ -144,7 +145,6 @@ class BuildConfig:
     sing_box_bin: str | None
     complete_config: Path | None = None
     complete_output: Path | None = None
-    segment_names: Path | None = None
     export_config: Path | None = None
     bootstrap_managed: bool = False
     provider_cache: Path | None = None

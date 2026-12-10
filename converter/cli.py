@@ -19,7 +19,6 @@ def main() -> None:
     parser.add_argument("--sing-box", default=os.environ.get("SING_BOX_BIN") or shutil.which("sing-box"))
     parser.add_argument("--complete-config", type=Path)
     parser.add_argument("--complete-output", type=Path)
-    parser.add_argument("--segment-names", type=Path)
     parser.add_argument("--export-config", type=Path)
     parser.add_argument("--bootstrap-managed", action="store_true")
     parser.add_argument("--provider-cache", type=Path, default=Path(".cache/providers"))
@@ -42,15 +41,9 @@ def main() -> None:
         raise SystemExit("mihomo binary not found; install Mihomo and retry")
     if not args.sing_box:
         raise SystemExit("sing-box binary not found; install Sing-box and retry")
-    segment_names = args.segment_names
-    if segment_names is None:
-        candidate = args.input.parent.parent / "segment-names.yaml"
-        segment_names = candidate if candidate.exists() else None
-    if segment_names is None:
-        parser.error("multi-client build requires segment metadata; pass --segment-names")
     final_config = build(BuildConfig(
         args.input, args.dist, args.base_url, args.mihomo, args.sing_box,
-        args.complete_config, args.complete_output, segment_names, args.export_config, args.bootstrap_managed,
+        args.complete_config, args.complete_output, args.export_config, args.bootstrap_managed,
         args.provider_cache,
     ))
     print(f"wrote {args.dist / 'generated/mihomo-rules.yaml'}")

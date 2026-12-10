@@ -66,7 +66,10 @@ class IdentifiersTest(unittest.TestCase):
             secret_file.write_text("secret")
 
             symlink_dir = base / "linked"
-            os.symlink(outside, symlink_dir)
+            try:
+                os.symlink(outside, symlink_dir)
+            except OSError as exc:
+                self.skipTest(f"symlink creation is not permitted here: {exc}")
 
             target = symlink_dir / "secret.txt"
             with self.assertRaises(SystemExit):

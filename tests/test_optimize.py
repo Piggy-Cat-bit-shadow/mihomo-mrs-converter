@@ -1,14 +1,11 @@
-import contextlib
-import io
 import itertools
 import unittest
 
 from converter.model import ProviderMetadata
-from converter.optimize import optimize_config
 from converter.payload import dedup_domains, dedup_networks, parse_domain_payload, parse_ipcidr_payload
 from converter.rules import parse_ruleset_reference, rewrite_rules
-from converter.segments import plan_blocks
-from tests.support import normalized, semantic_config
+from tests.support import infer_blocks as plan_blocks
+from tests.support import normalized, optimize as optimize_config, semantic_config
 
 
 def rendered(payload) -> list[str]:
@@ -22,12 +19,6 @@ class OptimizeTest(unittest.TestCase):
             rendered(dedup_networks(parse_ipcidr_payload(["192.0.2.0/24", "192.0.2.0/25"]))[0]),
             ["192.0.2.0/24"],
         )
-
-    def test_block_iterator_stops_at_policy_barrier(self):
-        rules = ["RULE-SET,A,Proxy", "RULE-SET,B,Proxy", "RULE-SET,C,DIRECT"]
-        providers = {name: {"behavior": "domain"} for name in ("A", "B", "C")}
-        blocks = plan_blocks(rules, {name: name for name in providers})
-        self.assertEqual([block.providers for block in blocks], [("A", "B"), ("C",)])
 
     def test_optimizer_is_filesystem_free_and_emits_final_identity(self):
         semantic = semantic_config(
@@ -197,21 +188,18 @@ class SubRuleReferenceTest(unittest.TestCase):
         self.assertEqual(final.rules[-1], nested)
         self.assertEqual(rendered(final.provider_map()["A"].payload), ["a.example"])
 
-    def test_unmatched_anchor_falls_back_to_a_generated_identity(self):
+    def test_blocks_without_explicit_names_keep_deterministic_names(self):
         semantic = semantic_config(
             providers=[normalized("Inserted", "Inserted", "domain", ["inserted.example"]), normalized("AI", "AI", "domain", ["ai.example"])],
             rules=["RULE-SET,Inserted,Proxy", "DOMAIN,barrier.example,DIRECT", "RULE-SET,AI,Proxy"],
         )
-        stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            final = optimize_config(semantic, {"Direct": "Direct"})
+        final = optimize_config(semantic, {"Direct": "Direct"})
         self.assertEqual(
             [provider.name for provider in final.providers],
             ["merged-segment-01-domain", "merged-segment-02-domain"],
         )
-        self.assertIn("did not match any provider: ['Direct']", stderr.getvalue())
 
-    def test_segment_anchor_maps_expected_provider(self):
+    def test_named_block_maps_the_expected_provider(self):
         semantic = semantic_config(
             providers=[normalized("AI", "AI", "domain", ["ai.example"])],
             rules=["RULE-SET,AI,Proxy"],
@@ -220,8 +208,8 @@ class SubRuleReferenceTest(unittest.TestCase):
         self.assertIn("AI-domain", final.provider_map())
 
 
-class AnchorBoundaryTest(unittest.TestCase):
-    def test_consecutive_anchors_preserve_order_across_policies_and_behaviors(self):
+class BlockBoundaryTest(unittest.TestCase):
+    def test_consecutive_blocks_preserve_order_across_policies_and_behaviors(self):
         for order in itertools.permutations(("A", "B", "C")):
             for policies in [("Proxy",) * 3, ("Proxy", "DIRECT", "Proxy")]:
                 for behaviors in [("domain",) * 3, ("domain", "classical", "ipcidr")]:
@@ -249,14 +237,6 @@ class AnchorBoundaryTest(unittest.TestCase):
                                 payloads[behavior],
                             )
 
-    def test_normalized_variants_keep_same_anchor_and_unnamed_members(self):
-        names = ["A-domain", "A-ip", "extra", "B-domain", "B-ip"]
-        sources = {"A-domain": "A", "A-ip": "A", "extra": "extra", "B-domain": "B", "B-ip": "B"}
-        rules = [f"RULE-SET,{name},Proxy" for name in names]
-        blocks = plan_blocks(rules, sources, {"A": "First", "B": "Second"})
-        self.assertEqual([block.providers for block in blocks], [tuple(names[:3]), tuple(names[3:])])
-        self.assertEqual([block.name for block in blocks], ["First", "Second"])
-
     def test_wrappers_and_ordinary_rules_remain_barriers(self):
         providers = {name: "domain" for name in "ABC"}
         rules = [
@@ -275,7 +255,7 @@ class AnchorBoundaryTest(unittest.TestCase):
             "RULE-SET,C-domain,Proxy",
         ))
 
-    def test_configured_anchor_wins_over_a_longer_anchor_of_the_same_prefix(self):
+    def test_longer_provider_name_does_not_steal_the_shorter_name(self):
         semantic = semantic_config(
             providers=[normalized("A", "A", "domain", ["one.example"]), normalized("A-B", "A-B", "domain", ["two.example"])],
             rules=["RULE-SET,A,Proxy", "RULE-SET,A-B,Proxy"],

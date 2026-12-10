@@ -15,11 +15,11 @@ from .exporters.egern import export_egern
 from .exporters.loon import export_loon
 from .exporters.mihomo import materialize_final_config, normalize_no_active_resolve
 from .exporters.singbox import export_singbox, export_singbox_dns
-from .model import BuildConfig, BuildContext, NormalizedProvider, SemanticConfig
+from .model import BuildConfig, BuildContext, NormalizedProvider, PlannedBlock, SemanticConfig
 from .optimize import optimize_config
 from .providers import prefetch_provider_texts, process_provider
-from .rules import find_ruleset_refs, iter_all_rules, rewrite_rules
-from .segments import load_segment_specs, resolve_segment_roles, segment_mapping, segment_roles, warn
+from .rules import find_ruleset_refs, iter_all_rules, parse_ruleset_reference, rewrite_rules
+from .segments import parse_segments, validate_reject_routing
 from .spec import validate_input_schema
 from .state import bootstrap_managed_manifest, build_managed_manifest, read_managed_manifest, refresh_complete_config, write_managed_manifest
 from .timing import BuildTiming, activate
@@ -39,7 +39,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
     timing = BuildTiming()
     data = _load_yaml(config.input)
     providers = data.get("rule-providers") or {}
-    rules = data.get("rules") or []
+    plan = parse_segments(data.get("rules") or [], set(providers), source=f"{config.input}: rules")
     referenced = {name for rule in iter_all_rules(data) for name in find_ruleset_refs(rule)}
     missing = referenced - set(providers)
     if missing:
@@ -73,31 +73,54 @@ def build(config: BuildConfig) -> dict[str, Any]:
     for provider in normalized:
         replacements.setdefault(provider.source, []).append(provider.name)
         behaviors[provider.name] = provider.behavior.value
-    rewritten_rules = rewrite_rules(rules, replacements, behaviors)
+    rewritten_rules: list[Any] = []
+    blocks: list[PlannedBlock] = []
+    for item in plan.items:
+        if isinstance(item, str):
+            rewritten_rules.extend(rewrite_rules([item], replacements, behaviors))
+            continue
+        start = len(rewritten_rules)
+        rewritten = [rule for raw in item.rules for rule in rewrite_rules([raw], replacements, behaviors)]
+        rewritten_rules.extend(rewritten)
+        providers_in_block = []
+        for raw in rewritten:
+            reference = parse_ruleset_reference(raw)
+            if reference is None:
+                raise SystemExit(f"segment {item.name!r} produced an unusable rule: {raw!r}")
+            providers_in_block.append(reference.provider)
+        blocks.append(
+            PlannedBlock(
+                start=start,
+                end=len(rewritten_rules),
+                routing=item.routing,
+                wrapper=item.wrapper,
+                providers=tuple(providers_in_block),
+                segment=item.name,
+                name=item.name,
+                role=item.role,
+                reject_mode=item.reject_mode,
+            )
+        )
     rewritten_sub_rules = {
         name: tuple(rewrite_rules(members, replacements, behaviors))
         for name, members in (data.get("sub-rules") or {}).items()
     }
+    try:
+        validate_reject_routing(tuple(blocks), rewritten_sub_rules)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     semantic = SemanticConfig(
         providers=tuple(normalized),
         rules=tuple(rewritten_rules),
+        blocks=tuple(blocks),
         sub_rules=rewritten_sub_rules,
         extras={key: value for key, value in data.items() if key not in {"rule-providers", "rules", "sub-rules"}},
     )
-    specs = load_segment_specs(config.segment_names)
-    mapping = segment_mapping(specs)
-    explicit_roles = segment_roles(specs)
     export_profile = load_export_profile(config.export_config)
     with timing.phase("optimize config"):
-        optimized = optimize_config(semantic, mapping)
+        optimized = optimize_config(semantic)
         optimized = normalize_no_active_resolve(optimized)
-        segment_roles_map = resolve_segment_roles(optimized.blocks, explicit_roles) if mapping else {}
-        unnamed = [block.name for block in optimized.blocks if block.segment is None]
-        if unnamed:
-            warn(
-                "segment(s) without a configured name keep positional identities and can be "
-                "renamed by inserting another segment: " + ", ".join(unnamed)
-            )
+        segment_roles_map = {block.name: block.role for block in optimized.blocks}
     with timing.phase("build views"):
         views = build_segment_views(optimized.providers)
         dns_views = build_dns_views(optimized.providers, segment_roles_map, export_profile.dns_groups)

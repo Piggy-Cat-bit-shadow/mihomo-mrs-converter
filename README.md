@@ -47,45 +47,34 @@ RULE-SET,B,🌍 国外流量
 
 不同 policy、不同 wrapper 或其他不兼容的规则不会被强行合并。`domain` 和 `ipcidr` 规则会做安全去重，只删除明确冗余的内容，例如完全重复项、已被父 domain suffix 覆盖的子项，以及已被父 CIDR 覆盖的子网段。项目不是按 policy 对全局规则进行合并。
 
-`segment-names.yaml` 可以为稳定的 source/provider identity 设置显示名称和 DNS role：
+每个段在 `config/rules.yaml` 的 `rules` 列表里显式声明为一个 `segment` 块。段身份就是块本身，不再通过“连续规则 + anchor 命中”推断：
 
 ```yaml
-segments:
-  Lan:
-    name: Direct
+rules:
+- segment:
     role: direct
-  me-pure:
-    name: AI
-    role: ai
-  Scholar-Foreign:
-    name: Global
-    role: global
-  apple:
-    name: China
+    rules:
+    - RULE-SET,Lan,DIRECT
+    - RULE-SET,private,DIRECT
+- segment:
     role: china
+    rules:
+    - RULE-SET,ChinaMax-domain,DIRECT
+    - RULE-SET,ChinaMax-classical,DIRECT,no-resolve
+- segment:
+    role: reject
+    reject-mode: reject
+    rules:
+    - RULE-SET,BlockHttpDNS,REJECT
+- MATCH,🌍 国外流量
 ```
 
-键是输入 `rule-providers` 的 key（anchor），必须与输入完全一致：项目不再从生成文件的 `-domain` / `-ip` / `-classical` 后缀或前缀猜测来源，因此插入无关规则、重排分组或给 provider 改名，都不会让其他 segment 静默改身份。
-
-`name` 和 `role` 是可选元数据，出错时不会让整个构建失败：
-
-- 空白、含路径字符或与已用名称重复的 `name`（按大小写不敏感比较，`merged-segment-` 为保留前缀）会回退到由 anchor 派生的确定性名称，并在 stderr 输出 `warning`，指出原值与回退值；回退名称不会覆盖其他 segment 已配置的名称。
-- 缺失或未知的 `role` 会让该 segment 不参与 DNS 分组，同样输出 `warning`；如果 `config/export.yaml` 的 DNS 分组需要这个 role，构建仍会明确失败，而不是静默少输出。
-- 只有真正影响语义的配置才会中断：`role: reject` 缺少合法的 `reject-mode`；`merged-segment-` 保留前缀被用作 anchor；DNS role 无法唯一继承；以及缺失 provider、非法 wrapper/policy/SUB-RULE 等。
-- 未配置 anchor 的分组仍使用 `merged-segment-NN` 名称，并按顺序继承同名 routing 的显式 role；构建会 `warning` 提示这些名称是位置身份，插入新分组可能改变它们。没有稳定外部 ID 时项目不会假装它稳定。
-
-`segment-names.yaml` 是生产 segment metadata 的唯一来源。生产构建会从生成的 Mihomo route 中读取实际 segment 顺序，并要求 Egern、Loon、Sing-box 与之保持一致；新增、删除、重命名或重排 segment 时只需同步 metadata 和输入规则。
-
-`role` 表示 segment 的语义类别。对 `role: reject` 的 segment，`reject-mode` 明确具体拒绝方式，只允许 `reject` 或 `drop`：前者映射为各客户端的普通 `REJECT`，后者映射为 `REJECT-DROP` / Sing-box `method: drop`。因此 `role: reject` 不等于 `REJECT-DROP`；reject segment 必须显式填写 `reject-mode`，其他 role 上出现的该字段会被忽略并给出 `warning`。
-
-例如：
-
-```yaml
-BlockHttpDNS:
-  name: HTTPDNS
-  role: reject
-  reject-mode: reject
-```
+- `role` 必填；`role: reject` 必须显式写 `reject-mode: reject` 或 `drop`。其他 role 上出现 `reject-mode` 会被忽略并给出 `warning`。
+- `name` 可选。不写时按 **`<段内第一条 RULE-SET 的 provider key>-<Role>`** 派生，例如 `Lan-Direct`、`ChinaMax-domain-China`、`Steam-Global`、`me-pure-AI`、`GoogleEarth-Global`。这个名字只用于产物文件名、URL 和客户端 tag；改 `name` 或更换段首规则集只会改这些标签，不会改变段身份、role 或路由。段名重复、含非法字符会直接报错并指出位置。
+- 块内规则必须全部是 `RULE-SET` / `SUB-RULE` 引用，且 policy/wrapper 必须一致；普通规则（`MATCH`、`DOMAIN`、`NETWORK` 等）放在块外。块外出现 `RULE-SET` 会直接报错，不会被静默并入相邻段。
+- 两个块即使相邻且 policy 相同也保持独立边界，不会被合并；搬动整块、增删块内规则不会影响其他段。
+- 错误信息定位到具体的 `rules` 序号和块，例如 `rules[3]: segment.rules[1] references undefined provider 'X'`。
+- 生成的 Mihomo route 顺序、Egern/Loon/Sing-box 的 tag 顺序都由块在 `rules` 里的先后决定；生产审计会独立核对输入块顺序和四端产物顺序。
 
 多客户端导出策略位于 [`config/export.yaml`](config/export.yaml)：其中包含客户端 policy 映射、允许降级处理的 matcher 类型，以及 DNS role 分组。未列入 allowlist 的 matcher 和任何结构性跳过都会使 Egern/Loon 构建失败，避免生成静默缺规则的生产文件。
 

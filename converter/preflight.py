@@ -2,7 +2,7 @@
 
 No network access and no external binaries (mihomo / sing-box) are invoked.
 This fails fast before downloading remote providers or running heavy compiler
-pipelines, and it shares the segment planner and input schema with the build so
+pipelines, and it shares the segment parser and input schema with the build so
 there is only one definition of "valid input".
 """
 from __future__ import annotations
@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 from .export_config import ExportProfile, load_export_profile
-from .model import PlannedBlock
 from .rules import (
     find_ruleset_refs,
     iter_all_rules,
@@ -22,24 +21,13 @@ from .rules import (
     simple_ruleset_wrapper,
     split_top_level_commas,
 )
-from .segments import (
-    SegmentSpec,
-    expected_reject_policy,
-    load_segment_specs,
-    plan_config,
-    resolve_segment_roles,
-    segment_mapping,
-    segment_roles,
-)
+from .segments import SegmentPlan, plan_config, validate_reject_routing
 from .spec import validate_input_schema
 from .yamlio import load_yaml_unique
 
 
 class PreflightError(Exception):
     """Raised when configuration violates static structural or contract requirements."""
-
-
-
 
 
 def _check_sub_rules(sub_rules: dict[str, Any]) -> None:
@@ -64,46 +52,39 @@ def _check_sub_rules(sub_rules: dict[str, Any]) -> None:
             raise PreflightError(f"sub-rules[{sub_name!r}] has no terminal MATCH")
 
 
-def _check_reject_routing(
-    blocks: tuple[PlannedBlock, ...],
-    rules: list[Any],
-    sub_rules: dict[str, Any],
-    expected: dict[str, str],
-) -> None:
-    for block in blocks:
-        if block.segment is None or block.segment not in expected:
+def _check_blocks(plan: SegmentPlan, sub_rules: dict[str, Any]) -> None:
+    rules = plan.rules
+    if not rules:
+        raise PreflightError("rules is empty")
+    if not isinstance(rules[-1], str) or not rules[-1].strip().upper().startswith("MATCH,"):
+        raise PreflightError("MATCH rule must be the final rule in rules")
+    for index, raw in enumerate(rules):
+        if simple_ruleset_wrapper(raw) is None:
             continue
-        wrapper, policy = block.routing
-        want = expected[block.segment]
-        if wrapper.upper() == "SUB-RULE":
-            for member in sub_rules.get(policy, []):
-                parts = split_top_level_commas(member)
-                if parts and parts[0].upper() == "MATCH" and len(parts) >= 2 and parts[1] != want:
-                    raise PreflightError(
-                        f"production reject segment {block.segment} routed through sub-rule {policy} "
-                        f"with mismatching terminal policy: expected {want}, got {parts[1]}"
-                    )
-        elif policy != want:
-            raise PreflightError(
-                f"production reject policy mismatch for segment {block.segment} in rule "
-                f"{rules[block.start]!r}: expected {want}, got {policy}"
-            )
+        try:
+            reference = parse_ruleset_reference(raw)
+        except SystemExit as exc:
+            raise PreflightError(f"rules[{index}]: {exc}") from exc
+        if reference is None:
+            raise PreflightError(f"rules[{index}]: unusable RULE-SET reference: {raw!r}")
+        if reference.wrapper_kind == "SUB-RULE" and reference.policy not in sub_rules:
+            raise PreflightError(f"rules[{index}]: SUB-RULE {reference.policy!r} is not defined in sub-rules")
+    try:
+        validate_reject_routing(plan.blocks, sub_rules)
+    except ValueError as exc:
+        raise PreflightError(str(exc)) from exc
 
 
 def run_preflight(
     input_path: Path | None = None,
-    segment_names_path: Path | None = None,
     export_config_path: Path | None = None,
 ) -> None:
-    """Run all offline preflight checks against input rules, segments, and export profiles."""
-    if input_path is None and segment_names_path is None and export_config_path is None:
+    """Run all offline preflight checks against input rules and export profiles."""
+    if input_path is None and export_config_path is None:
         raise PreflightError("no configuration files specified for preflight")
 
+    plan: SegmentPlan | None = None
     data: dict[str, Any] | None = None
-    providers: dict[str, Any] = {}
-    rules: list[Any] = []
-    sub_rules: dict[str, Any] = {}
-
     if input_path is not None:
         if not input_path.exists():
             raise PreflightError(f"input configuration does not exist: {input_path}")
@@ -118,72 +99,18 @@ def run_preflight(
 
         assert data is not None
         providers = data.get("rule-providers") or {}
-        rules = data.get("rules") or []
-        sub_rules = data.get("sub-rules") or {}
-
         referenced = {ref for raw in iter_all_rules(data) for ref in find_ruleset_refs(raw)}
         missing_providers = sorted(referenced - set(providers))
         if missing_providers:
             raise PreflightError(f"input references missing provider(s): {missing_providers}")
 
-        for index, raw in enumerate(rules):
-            if simple_ruleset_wrapper(raw) is None:
-                continue
-            try:
-                reference = parse_ruleset_reference(raw)
-            except SystemExit as exc:
-                raise PreflightError(f"rules[{index}]: invalid RULE-SET reference: {exc}") from exc
-            if reference is None or not reference.policy:
-                raise PreflightError(f"rules[{index}]: RULE-SET reference has no policy: {raw!r}")
-
-        _check_sub_rules(sub_rules)
-
-        match_rules = [
-            raw for raw in rules
-            if isinstance(raw, str) and raw.strip().upper().startswith("MATCH,")
-        ]
-        if not match_rules:
-            raise PreflightError("rules has no terminal MATCH rule")
-        if not isinstance(rules[-1], str) or not rules[-1].strip().upper().startswith("MATCH,"):
-            raise PreflightError("MATCH rule must be the final rule in rules")
-
-        for index, raw in enumerate(rules):
-            if simple_ruleset_wrapper(raw) is None:
-                continue
-            try:
-                reference = parse_ruleset_reference(raw)
-            except SystemExit:
-                continue  # already reported by the RULE-SET structure check above
-            if reference is not None and reference.wrapper_kind == "SUB-RULE" and reference.policy not in sub_rules:
-                raise PreflightError(
-                    f"rules[{index}]: SUB-RULE {reference.policy!r} is not defined in sub-rules"
-                )
-
-    specs: tuple[SegmentSpec, ...] | None = None
-    if segment_names_path is not None:
-        if not segment_names_path.exists():
-            raise PreflightError(f"segment metadata does not exist: {segment_names_path}")
         try:
-            specs = load_segment_specs(segment_names_path)
+            plan = plan_config(data, source=str(input_path))
         except SystemExit as exc:
-            raise PreflightError(f"segment metadata schema error: {exc}") from exc
-        if not specs:
-            raise PreflightError(f"segment metadata is empty: {segment_names_path}")
+            raise PreflightError(f"segment configuration error: {exc}") from exc
 
-        if input_path is not None:
-            mapping = segment_mapping(specs)
-            try:
-                blocks = plan_config(data or {}, mapping)
-                resolve_segment_roles(blocks, segment_roles(specs))
-            except ValueError as exc:
-                raise PreflightError(str(exc)) from exc
-            try:
-                reject_policies = {
-                    spec.name: expected_reject_policy(spec) for spec in specs if spec.role == "reject"
-                }
-            except ValueError as exc:
-                raise PreflightError(str(exc)) from exc
-            _check_reject_routing(blocks, rules, sub_rules, reject_policies)
+        _check_sub_rules(data.get("sub-rules") or {})
+        _check_blocks(plan, data.get("sub-rules") or {})
 
     profile: ExportProfile | None = None
     if export_config_path is not None:
@@ -205,26 +132,25 @@ def run_preflight(
                     f"{src_policy!r} -> {target_policy!r}"
                 )
 
-    if specs is not None and profile is not None:
-        all_spec_roles = {spec.role for spec in specs if spec.role is not None}
+    if plan is not None and profile is not None:
+        segment_roles = {block.role for block in plan.blocks}
         for group_name, roles in profile.dns_groups.items():
             for role in roles:
-                if role not in all_spec_roles:
+                if role not in segment_roles:
                     raise PreflightError(
                         f"export config: DNS group {group_name!r} references role {role!r} "
-                        f"which is not assigned to any configured segment"
+                        f"which is not assigned to any segment block"
                     )
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Static preflight validation for rules, segments, and export configs.")
+    parser = argparse.ArgumentParser(description="Static preflight validation for rule and export configs.")
     parser.add_argument("input", nargs="?", type=Path, default=None, help="Path to rules.yaml")
-    parser.add_argument("--segment-names", type=Path, help="Path to segment-names.yaml")
     parser.add_argument("--export-config", type=Path, help="Path to config/export.yaml")
     args = parser.parse_args(argv)
 
     try:
-        run_preflight(args.input, args.segment_names, args.export_config)
+        run_preflight(args.input, args.export_config)
         print("preflight: ok")
     except PreflightError as exc:
         print(f"preflight error: {exc}", file=sys.stderr)

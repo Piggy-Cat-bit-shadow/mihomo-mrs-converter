@@ -57,8 +57,13 @@ def ensure_single_no_resolve(parts: list[str]) -> list[str]:
 
 
 def iter_all_rules(config: dict[str, Any]) -> Iterator[Any]:
-    """Yield top-level rules and every rule in named sub-rules in one pass."""
-    yield from config.get("rules", []) or []
+    """Yield every rule of the input, including rules inside segment blocks."""
+    for item in config.get("rules", []) or []:
+        if isinstance(item, str):
+            yield item
+        elif isinstance(item, dict) and isinstance(item.get("segment"), dict):
+            for member in item["segment"].get("rules") or []:
+                yield member
     sub_rules = config.get("sub-rules") or {}
     if not isinstance(sub_rules, dict):
         return

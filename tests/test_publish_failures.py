@@ -37,10 +37,14 @@ class PublishFailureTest(unittest.TestCase):
         providers = {
             "Lan": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/lan"},
         }
-        rules = ["RULE-SET,Lan,DIRECT", "MATCH,DIRECT"]
+        rules = [{"segment": {"name": "Direct", "role": "direct", "rules": ["RULE-SET,Lan,DIRECT"]}}, "MATCH,DIRECT"]
         if extra:
             providers["Wan"] = {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/wan"}
-            rules = ["RULE-SET,Lan,DIRECT", "RULE-SET,Wan,Proxy", "MATCH,DIRECT"]
+            rules = [
+                {"segment": {"name": "Direct", "role": "direct", "rules": ["RULE-SET,Lan,DIRECT"]}},
+                {"segment": {"name": "Global", "role": "global", "rules": ["RULE-SET,Wan,Proxy"]}},
+                "MATCH,DIRECT",
+            ]
         self.input.write_text(yaml.safe_dump({"rule-providers": providers, "rules": rules}), encoding="utf-8")
 
     def build(self):

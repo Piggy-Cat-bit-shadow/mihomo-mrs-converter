@@ -10,7 +10,7 @@ import yaml
 
 from converter.cli import main as cli_main
 from converter.exporters.loon import export_loon
-from converter.optimize import optimize_config
+from tests.support import optimize as optimize_config
 from converter.production_audit import artifact_segment
 from converter.views import build_segment_views
 from tests.support import normalized, optimized_config, provider, semantic_config
@@ -48,11 +48,9 @@ class RefactorRegressionTest(unittest.TestCase):
             path = Path(tmp) / "input.yaml"
             path.write_text(yaml.safe_dump({
                 "rule-providers": {"external": {"type": "http", "behavior": "domain", "format": "mrs", "url": "https://example.invalid/rules.mrs", "path": "./ruleset/external.mrs"}},
-                "rules": ["RULE-SET,external,DIRECT"],
+                "rules": [{"segment": {"role": "direct", "rules": ["RULE-SET,external,DIRECT"]}}, "MATCH,DIRECT"],
             }), encoding="utf-8")
-            metadata = Path(tmp) / "segment-names.yaml"
-            metadata.write_text("segments: {}\n", encoding="utf-8")
-            argv = ["convert.py", str(path), "--base-url", "https://example.invalid", "--mihomo", "/bin/true", "--sing-box", "/bin/true", "--dist", str(Path(tmp) / "dist"), "--segment-names", str(metadata)]
+            argv = ["convert.py", str(path), "--base-url", "https://example.invalid", "--mihomo", "/bin/true", "--sing-box", "/bin/true", "--dist", str(Path(tmp) / "dist")]
             with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(SystemExit) as error:
                     cli_main()

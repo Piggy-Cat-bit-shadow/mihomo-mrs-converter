@@ -14,7 +14,6 @@ from pathlib import Path
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("input", type=Path)
-    parser.add_argument("--segment-names", type=Path, required=True)
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--mihomo", required=True)
     parser.add_argument("--sing-box", required=True)
@@ -32,7 +31,7 @@ def main() -> None:
                 started = time.perf_counter()
                 subprocess.run([
                     sys.executable, "-m", "converter", str(args.input),
-                    "--dist", str(dist), "--segment-names", str(args.segment_names),
+                    "--dist", str(dist),
                     "--base-url", args.base_url, "--mihomo", args.mihomo, "--sing-box", args.sing_box,
                 ], check=True, env=env)
                 elapsed.append(time.perf_counter() - started)

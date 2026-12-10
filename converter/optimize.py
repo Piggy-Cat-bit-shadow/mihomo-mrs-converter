@@ -9,10 +9,9 @@ from .rules import (
     parse_ruleset_reference,
     rewrite_rules,
     ruleset_suffix_for_behavior,
-    simple_ruleset_wrapper,
     wrap_ruleset_rule,
 )
-from .segments import PlannedBlock, plan_blocks
+from .segments import PlannedBlock
 
 BEHAVIOR_ORDER = {"domain": 0, "classical": 1, "ipcidr": 2}
 BEHAVIOR_LABEL = {"ipcidr": "ip"}
@@ -36,29 +35,30 @@ def _block_groups(
 
 
 def _external_references(semantic: SemanticConfig) -> set[str]:
-    """Providers referenced outside a mergeable block must keep their own payload."""
+    """Providers referenced outside a segment block must keep their own payload."""
     external = {
         name
         for members in semantic.sub_rules.values()
         for item in members
         for name in find_ruleset_refs(item)
     }
+    inside: set[int] = set()
+    for block in semantic.blocks:
+        inside.update(range(block.start, block.end))
     external.update(
         name
-        for item in semantic.rules
-        if simple_ruleset_wrapper(item) is None
+        for index, item in enumerate(semantic.rules)
+        if index not in inside
         for name in find_ruleset_refs(item)
     )
     return external
 
 
-def optimize_config(
-    semantic: SemanticConfig, mapping: dict[str, str] | None = None
-) -> OptimizedConfig:
+def optimize_config(semantic: SemanticConfig) -> OptimizedConfig:
     """Perform all provider transformations without touching the filesystem."""
     rules = list(semantic.rules)
     providers = {provider.name: provider for provider in semantic.providers}
-    blocks = plan_blocks(rules, {name: provider.source for name, provider in providers.items()}, mapping)
+    blocks = semantic.blocks
     external_refs = _external_references(semantic) & set(providers)
 
     final: list[Provider] = []

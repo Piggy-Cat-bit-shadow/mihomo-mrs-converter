@@ -33,8 +33,27 @@ def validate_input_schema(path: Path, value: Any) -> None:
             or any(not isinstance(k, str) or not isinstance(v, str) for k, v in provider["header"].items())
         ):
             raise SystemExit(f"{path}: rule-providers.{name}.header must map strings to strings")
-    if not isinstance(value.get("rules"), list) or any(not isinstance(item, str) for item in value["rules"]):
-        raise SystemExit(f"{path}: rules must be a list of strings")
+    rules = value.get("rules")
+    if not isinstance(rules, list):
+        raise SystemExit(f"{path}: rules must be a list")
+    allowed_block_fields = {"role", "name", "reject-mode", "rules", "label"}
+    for index, item in enumerate(rules):
+        if isinstance(item, str):
+            continue
+        if not isinstance(item, dict) or set(item) != {"segment"} or not isinstance(item["segment"], dict):
+            raise SystemExit(f"{path}: rules[{index}] must be a rule string or a segment block")
+        block = item["segment"]
+        unknown = sorted(set(block) - allowed_block_fields)
+        if unknown:
+            raise SystemExit(f"{path}: rules[{index}] segment has unknown field(s): {', '.join(unknown)}")
+        if not isinstance(block.get("role"), str):
+            raise SystemExit(f"{path}: rules[{index}] segment.role must be a string")
+        members = block.get("rules")
+        if not isinstance(members, list) or any(not isinstance(member, str) for member in members):
+            raise SystemExit(f"{path}: rules[{index}] segment.rules must be a list of strings")
+        for field in ("name", "reject-mode", "label"):
+            if field in block and not isinstance(block[field], str):
+                raise SystemExit(f"{path}: rules[{index}] segment.{field} must be a string")
     sub_rules = value.get("sub-rules")
     if sub_rules is not None:
         if not isinstance(sub_rules, dict):

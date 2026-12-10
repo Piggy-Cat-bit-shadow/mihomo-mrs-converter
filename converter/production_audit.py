@@ -7,14 +7,7 @@ from pathlib import Path
 
 from .export_config import load_export_profile
 from .rules import find_ruleset_refs, iter_all_rules
-from .segments import (
-    expected_reject_policy,
-    load_segment_specs,
-    plan_config,
-    resolve_segment_roles,
-    segment_mapping,
-    segment_roles,
-)
+from .segments import expected_reject_policy, plan_config
 from .yamlio import load_yaml_unique
 
 _ARTIFACT_NAME = re.compile(r"(.+?)-(domain|classical|ip)(?:-part-\d+)?\Z")
@@ -66,15 +59,22 @@ def _assert_no_legacy_top_level_rules(root: Path) -> None:
             raise ValueError(f"production Sing-box route contains removed zero-address rule: {item}")
 
 
-
-def audit_production(root: Path, segment_names: Path | None = None, export_config: Path | None = None) -> None:
-    metadata_path = segment_names or root.parent / "segment-names.yaml"
-    specs = load_segment_specs(metadata_path)
-    if not specs:
-        raise ValueError(f"production segment metadata is empty: {metadata_path}")
+def audit_production(root: Path, export_config: Path | None = None, input_path: Path | None = None) -> None:
+    input_path = input_path or root.parent / "config/rules.yaml"
+    if not input_path.exists():
+        raise ValueError(f"production input is missing: {input_path}")
+    source = load_yaml_unique(input_path)
+    plan = plan_config(source, source=str(input_path))
+    expected_names = [block.name for block in plan.blocks]
+    if not expected_names:
+        raise ValueError(f"production input declares no segment blocks: {input_path}")
+    expected_roles = {block.name: block.role for block in plan.blocks}
+    expected_reject_policies = {
+        block.name: expected_reject_policy(block) for block in plan.blocks if block.role == "reject"
+    }
     profile_path = export_config or root.parent / "config/export.yaml"
     profile = load_export_profile(profile_path if profile_path.exists() else None)
-    expected_names = [spec.name for spec in specs]
+
     mihomo = load_yaml_unique(root / "generated/mihomo-rules.yaml") or {}
     providers = mihomo.get("rule-providers") or {}
     if any("-part-" in name for name in providers):
@@ -82,16 +82,10 @@ def audit_production(root: Path, segment_names: Path | None = None, export_confi
     canonical_order = _canonical_route_order(mihomo)
     if not set(expected_names).issubset(canonical_order):
         raise ValueError(f"production canonical route segments mismatch: {canonical_order}")
-    # Audit against the user's source, not merely agreement between exporters.
-    input_path = metadata_path.parent / "config/rules.yaml"
-    if input_path.exists():
-        source = load_yaml_unique(input_path)
-        mapping = segment_mapping(specs)
-        blocks = plan_config(source, mapping)
-        resolve_segment_roles(blocks, segment_roles(specs))
-        source_order = [block.name for block in blocks]
-        if canonical_order != source_order:
-            raise ValueError(f"production segment order differs from input: {canonical_order} != {source_order}")
+    source_order = expected_names
+    if canonical_order != source_order:
+        raise ValueError(f"production segment order differs from input: {canonical_order} != {source_order}")
+
     egern = load_yaml_unique(root / "generated/egern-rules.yaml") or {}
     policies = {
         Path(str(item["rule_set"]["match"])).name: item["rule_set"].get("policy")
@@ -104,11 +98,6 @@ def audit_production(root: Path, segment_names: Path | None = None, export_confi
         if isinstance(item, dict) and isinstance(item.get("rule_set"), dict)
     ]
     expected_order = canonical_order
-    expected_reject_policies = {
-        spec.name: expected_reject_policy(spec)
-        for spec in specs
-        if spec.role == "reject"
-    }
     for raw in mihomo.get("rules", []):
         if not isinstance(raw, str):
             continue
@@ -126,18 +115,18 @@ def audit_production(root: Path, segment_names: Path | None = None, export_confi
                     f"production Mihomo reject policy mismatch for {provider}: "
                     f"expected {expected_reject_policies[provider]}, got {actual}"
                 )
-    for spec in specs:
-        resource = f"{spec.name}.yaml"
+    for name in expected_names:
+        resource = f"{name}.yaml"
         if resource not in policies:
-            raise ValueError(f"production Egern missing segment: {spec.name}")
-        if spec.role == "reject" and policies[resource] != expected_reject_policies[spec.name]:
+            raise ValueError(f"production Egern missing segment: {name}")
+        if expected_roles[name] == "reject" and policies[resource] != expected_reject_policies[name]:
             raise ValueError(
-                f"production Egern reject policy mismatch for {spec.name}: "
-                f"expected {expected_reject_policies[spec.name]}, got {policies[resource]}"
+                f"production Egern reject policy mismatch for {name}: "
+                f"expected {expected_reject_policies[name]}, got {policies[resource]}"
             )
     actual_egern_order = [name for name in egern_order if name in set(expected_order)]
     if actual_egern_order != expected_order:
-        raise ValueError("production Egern segment order does not match segment metadata")
+        raise ValueError("production Egern segment order does not match segment blocks")
     _assert_no_legacy_top_level_rules(root)
     defaults = [item["default"] for item in egern.get("rules", []) if isinstance(item, dict) and isinstance(item.get("default"), dict)]
     default_rules = [raw for raw in mihomo.get("rules", []) if isinstance(raw, str) and raw.upper().startswith("MATCH,")]
@@ -153,12 +142,12 @@ def audit_production(root: Path, segment_names: Path | None = None, export_confi
     ]
     if loon_order != expected_order:
         raise ValueError(f"production Loon segment order mismatch: {loon_order}")
-    for spec in specs:
-        if spec.role == "reject" and f"tag={spec.name}," in loon:
-            line = next(line for line in loon.splitlines() if f"tag={spec.name}," in line)
-            expected = expected_reject_policies[spec.name]
+    for name in expected_names:
+        if expected_roles[name] == "reject" and f"tag={name}," in loon:
+            line = next(line for line in loon.splitlines() if f"tag={name}," in line)
+            expected = expected_reject_policies[name]
             if f"policy={expected}," not in line:
-                raise ValueError(f"production Loon reject policy mismatch for {spec.name}: expected {expected}")
+                raise ValueError(f"production Loon reject policy mismatch for {name}: expected {expected}")
     route = json.loads((root / "generated/singbox-rules.json").read_text(encoding="utf-8")).get("route", {})
     route_sets = route.get("rule_set", [])
     tags = [tag for item in route_sets if isinstance(item, dict) and isinstance((tag := item.get("tag")), str)]
@@ -180,19 +169,19 @@ def audit_production(root: Path, segment_names: Path | None = None, export_confi
         for tag in (item.get("rule_set", []) if isinstance(item.get("rule_set"), list) else [])
     }
     if set(rule_positions) != set(expected_order):
-        raise ValueError("production Sing-box route rules do not reference every configured segment")
+        raise ValueError("production Sing-box route rules do not reference every declared segment")
     if any(rule_positions[expected_order[i]] > rule_positions[expected_order[i + 1]] for i in range(len(expected_order) - 1)):
-        raise ValueError("production Sing-box route segment order does not match segment metadata")
-    for spec in specs:
-        if spec.role == "reject":
-            rule = next((item for item in route_rules if isinstance(item, dict) and spec.name in item.get("rule_set", [])), None)
-            expected = expected_reject_policies[spec.name]
+        raise ValueError("production Sing-box route segment order does not match segment blocks")
+    for name in expected_names:
+        if expected_roles[name] == "reject":
+            rule = next((item for item in route_rules if isinstance(item, dict) and name in item.get("rule_set", [])), None)
+            expected = expected_reject_policies[name]
             if not rule or rule.get("action") != "reject":
-                raise ValueError(f"production Sing-box reject action mismatch for {spec.name}")
+                raise ValueError(f"production Sing-box reject action mismatch for {name}")
             if expected == "REJECT-DROP" and rule.get("method") != "drop":
-                raise ValueError(f"production Sing-box reject mode mismatch for {spec.name}: expected drop")
+                raise ValueError(f"production Sing-box reject mode mismatch for {name}: expected drop")
             if expected == "REJECT" and "method" in rule:
-                raise ValueError(f"production Sing-box reject mode mismatch for {spec.name}: method must be absent")
+                raise ValueError(f"production Sing-box reject mode mismatch for {name}: method must be absent")
     expected_dns = {f"{group}-domain.srs" for group in profile.dns_groups}
     if {path.name for path in (root / "dns/singbox").glob("*.srs")} != expected_dns:
         raise ValueError("production DNS files do not match export profile groups")
@@ -212,10 +201,10 @@ def main() -> None:
     import argparse
     parser = argparse.ArgumentParser(description="Audit the repository production profile.")
     parser.add_argument("root", nargs="?", type=Path, default=Path("dist"))
-    parser.add_argument("--segment-names", type=Path)
     parser.add_argument("--export-config", type=Path)
+    parser.add_argument("--input", type=Path, help="Path to rules.yaml")
     args = parser.parse_args()
-    audit_production(args.root, args.segment_names, args.export_config)
+    audit_production(args.root, args.export_config, args.input)
 
 
 if __name__ == "__main__":

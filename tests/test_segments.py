@@ -1,206 +1,128 @@
-import contextlib
-import io
-import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 from converter.segments import (
-    load_segment_specs,
-    plan_blocks,
-    resolve_segment_roles,
-    segment_mapping,
-    segment_roles,
+    expected_reject_policy,
+    parse_segments,
+    plan_config,
+    validate_reject_routing,
 )
 
+PROVIDERS = {"A", "B", "C"}
 
-class SegmentMetadataTest(unittest.TestCase):
-    def write(self, root: Path, value: str) -> Path:
-        path = root / "segments.yaml"
-        path.write_text(value, encoding="utf-8")
-        return path
 
-    def load(self, text: str):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = self.write(Path(tmp), text)
-            stderr = io.StringIO()
-            with contextlib.redirect_stderr(stderr):
-                specs = load_segment_specs(path)
-        return specs, stderr.getvalue()
+def seg(rules, role="global", **extra):
+    block = {"role": role, "rules": list(rules), **extra}
+    return {"segment": block}
 
-    def test_loader_exposes_one_validated_identity_model(self):
-        specs, warnings = self.load("""segments:
-  ExampleReject:
-    name: ExampleReject
-    role: reject
-    reject-mode: reject
-""")
-        self.assertEqual(segment_mapping(specs), {"ExampleReject": "ExampleReject"})
-        self.assertEqual(segment_roles(specs), {"ExampleReject": "reject"})
-        self.assertEqual(warnings, "")
 
-    def test_missing_role_is_tolerated_and_excluded_from_dns_grouping(self):
-        specs, warnings = self.load("""segments:
-  Example:
-    name: Example
-""")
-        self.assertIsNone(specs[0].role)
-        self.assertEqual(segment_roles(specs), {})
-        self.assertIn("no role configured", warnings)
+class ParseSegmentsTest(unittest.TestCase):
+    def parse(self, rules, providers=PROVIDERS):
+        return parse_segments(rules, providers, source="test")
 
-    def test_duplicate_names_fall_back_to_a_stable_anchor_name(self):
-        specs, warnings = self.load("""segments:
-  one: {name: Same, role: direct}
-  two: {name: Same, role: global}
-""")
-        self.assertEqual([spec.name for spec in specs], ["Same", "two"])
-        self.assertIn("already used by segment 'one'", warnings)
-        # Deterministic: repeating the load yields the same fallback.
-        again, _ = self.load("""segments:
-  one: {name: Same, role: direct}
-  two: {name: Same, role: global}
-""")
-        self.assertEqual([spec.name for spec in again], ["Same", "two"])
+    def test_name_is_derived_from_the_first_rule_set_and_role(self):
+        plan = self.parse([seg(["RULE-SET,A,DIRECT", "RULE-SET,B,DIRECT"], role="direct"), "MATCH,DIRECT"])
+        self.assertEqual([block.name for block in plan.blocks], ["A-Direct"])
+        self.assertEqual(plan.blocks[0].providers, ("A", "B"))
+        self.assertEqual(plan.blocks[0].role, "direct")
+        self.assertEqual(plan.segments[0].rules, ("RULE-SET,A,DIRECT", "RULE-SET,B,DIRECT"))
+        self.assertEqual(plan.rules[-1], "MATCH,DIRECT")
 
-    def test_invalid_and_blank_names_fall_back_without_failing(self):
-        specs, warnings = self.load("""segments:
-  one: {name: "bad/name", role: direct}
-  two: {name: "   ", role: global}
-""")
-        self.assertEqual([spec.name for spec in specs], ["one", "two"])
-        self.assertIn("not a safe artifact name", warnings)
-        self.assertIn("non-empty string name is required", warnings)
+    def test_explicit_name_overrides_the_derived_one(self):
+        plan = self.parse([seg(["RULE-SET,A,Proxy"], name="Big-Set")])
+        self.assertEqual(plan.blocks[0].name, "Big-Set")
 
-    def test_unknown_role_is_tolerated_but_kept_semantic_for_dns(self):
-        specs, warnings = self.load("""segments:
-  one: {name: One, role: rejct}
-""")
-        self.assertIsNone(specs[0].role)
-        self.assertIn("unknown role 'rejct'", warnings)
+    def test_role_is_required(self):
+        with self.assertRaisesRegex(SystemExit, "requires role"):
+            self.parse([{"segment": {"rules": ["RULE-SET,A,Proxy"]}}])
 
-    def test_reserved_namespace_is_reported_and_ignored(self):
-        specs, warnings = self.load("""segments:
-  "merged-segment-01": {name: Example, role: direct}
-  two: {name: "merged-segment-02", role: direct}
-""")
-        self.assertEqual([spec.anchor for spec in specs], ["two"])
-        self.assertEqual([spec.name for spec in specs], ["two"])
-        self.assertIn("reserved", warnings)
+    def test_ruleset_rule_outside_a_block_is_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
+            self.parse(["RULE-SET,A,Proxy"])
 
-    def test_fallback_never_displaces_a_configured_name(self):
-        specs, warnings = self.load("""segments:
-  A: {name: "bad/name", role: direct}
-  B: {name: A, role: global}
-""")
-        # "A" is configured for anchor B, so anchor A's fallback must avoid it.
-        self.assertEqual([spec.name for spec in specs], ["A-2", "A"])
-        self.assertIn("using 'A-2'", warnings)
+    def test_plain_rules_are_kept_and_do_not_break_blocks(self):
+        plan = self.parse([
+            seg(["RULE-SET,A,Proxy"]),
+            "DOMAIN,keep.example,DIRECT",
+            seg(["RULE-SET,B,Proxy"]),
+            "MATCH,DIRECT",
+        ])
+        self.assertEqual([block.name for block in plan.blocks], ["A-Global", "B-Global"])
+        self.assertEqual(plan.rules[1], "DOMAIN,keep.example,DIRECT")
 
-    def test_case_insensitive_duplicate_names_fall_back(self):
-        specs, warnings = self.load("""segments:
-  A: {name: Same, role: direct}
-  B: {name: same, role: global}
-""")
-        self.assertEqual([spec.name for spec in specs], ["Same", "B"])
-        self.assertIn("already used by segment 'A'", warnings)
+    def test_unknown_block_fields_are_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "unknown field"):
+            self.parse([{"segment": {"role": "global", "rules": ["RULE-SET,A,Proxy"], "colour": "red"}}])
 
-    def test_unusable_anchor_is_ignored_with_a_warning(self):
-        specs, warnings = self.load("""segments:
-  1: {name: One, role: direct}
-  "bad anchor": {name: Two, role: direct}
-  Good: {name: Good, role: direct}
-""")
-        self.assertEqual([spec.anchor for spec in specs], ["Good"])
-        self.assertIn("not a usable identifier", warnings)
+    def test_undefined_provider_is_rejected_with_location(self):
+        with self.assertRaisesRegex(SystemExit, r"test\[0\].*undefined provider 'Z'"):
+            self.parse([seg(["RULE-SET,Z,Proxy"])])
+
+    def test_mixed_policy_inside_one_block_is_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "routing/wrapper"):
+            self.parse([seg(["RULE-SET,A,Proxy", "RULE-SET,B,DIRECT"])])
+
+    def test_duplicate_segment_names_are_rejected_case_insensitively(self):
+        with self.assertRaisesRegex(SystemExit, "duplicates segment name"):
+            self.parse([seg(["RULE-SET,A,Proxy"], name="Same"), seg(["RULE-SET,B,Proxy"], name="same")])
+
+    def test_unsafe_explicit_name_is_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "not a safe artifact id"):
+            self.parse([seg(["RULE-SET,A,Proxy"], name="bad/name")])
 
     def test_reject_mode_is_required_and_validated(self):
-        for body in ("role: reject\n", "role: reject\n    reject-mode: invalid\n"):
-            with self.subTest(body=body), tempfile.TemporaryDirectory() as tmp:
-                with self.assertRaisesRegex(SystemExit, "requires reject-mode"):
-                    load_segment_specs(self.write(Path(tmp), f"segments:\n  Example:\n    name: Example\n    {body}"))
+        with self.assertRaisesRegex(SystemExit, "requires reject-mode"):
+            self.parse([seg(["RULE-SET,A,REJECT"], role="reject")])
+        with self.assertRaisesRegex(SystemExit, "requires reject-mode"):
+            self.parse([seg(["RULE-SET,A,REJECT"], role="reject", **{"reject-mode": "drop!"})])
+        plan = self.parse([seg(["RULE-SET,A,REJECT-DROP"], role="reject", **{"reject-mode": "drop"})])
+        self.assertEqual(expected_reject_policy(plan.blocks[0]), "REJECT-DROP")
 
-    def test_reject_mode_on_a_non_reject_segment_is_ignored_with_a_warning(self):
-        specs, warnings = self.load("""segments:
-  Example:
-    name: Example
-    role: direct
-    reject-mode: reject
-""")
-        self.assertIsNone(specs[0].reject_mode)
-        self.assertIn("only used by reject segments", warnings)
+    def test_reject_mode_on_non_reject_segment_is_ignored_with_a_warning(self):
+        import contextlib
+        import io
 
-
-class InheritedRoleTest(unittest.TestCase):
-    def resolve(self, entries, mapping=None, roles=None, sources=None):
-        mapping = mapping or {"A": "First", "B": "Second"}
-        blocks = plan_blocks(entries, sources or {name: name for name in ("A", "B", "Unnamed")}, mapping)
-        return resolve_segment_roles(blocks, roles or {"First": "global", "Second": "global"})
-
-    def test_unnamed_block_inherits_only_metadata_from_unanimous_peers(self):
-        rules = ['RULE-SET,Unnamed,Proxy', 'DOMAIN,barrier.example,DIRECT',
-                 'RULE-SET,A,Proxy', 'RULE-SET,B,Proxy']
-        before = list(rules)
-        roles = self.resolve(rules)
-        self.assertEqual(roles['merged-segment-01'], 'global')
-        self.assertEqual(rules, before)
-
-    def test_inheritance_is_independent_of_named_peer_order(self):
-        for named in [('A', 'B'), ('B', 'A')]:
-            roles = self.resolve([f'RULE-SET,{name},Proxy' for name in named] +
-                                 ['DOMAIN,barrier.example,DIRECT', 'RULE-SET,Unnamed,Proxy'])
-            self.assertEqual(roles['merged-segment-03'], 'global')
-
-    def test_conflicting_roles_fail_even_if_they_share_a_dns_group(self):
-        with self.assertRaisesRegex(ValueError, 'unambiguous role'):
-            self.resolve(['RULE-SET,Unnamed,Proxy', 'DOMAIN,barrier.example,DIRECT',
-                          'RULE-SET,A,Proxy', 'RULE-SET,B,Proxy'],
-                         roles={'First': 'global', 'Second': 'ai'})
-
-    def test_different_policy_or_wrapper_cannot_supply_a_role(self):
-        for named in ['RULE-SET,A,DIRECT', 'SUB-RULE,(RULE-SET,A),Proxy']:
-            with self.subTest(named=named), self.assertRaisesRegex(ValueError, 'unambiguous role'):
-                self.resolve(['RULE-SET,Unnamed,Proxy', named], mapping={"A": "First"}, roles={"First": "global"})
-
-    def test_normalized_rule_types_share_same_routing_role(self):
-        rules = ['RULE-SET,Unnamed-ip,Proxy,no-resolve', 'DOMAIN,barrier.example,DIRECT',
-                 'RULE-SET,A-domain,Proxy', 'RULE-SET,B-classical,Proxy']
-        sources = {'Unnamed-ip': 'Unnamed', 'A-domain': 'A', 'B-classical': 'B'}
-        roles = self.resolve(rules, sources=sources)
-        self.assertEqual(roles['merged-segment-01'], 'global')
-
-    def test_unnamed_foreign_block_inherits_global_from_named_peers(self):
-        # Freeze the regression input: user edits to production rule order must
-        # not invalidate the historical unnamed-block inheritance scenario.
-        rules = ['RULE-SET,Lan,DIRECT', 'RULE-SET,Telegram,Proxy',
-                 'RULE-SET,github,Proxy', 'RULE-SET,AppleProxy,Proxy',
-                 'DOMAIN,barrier.example,DIRECT', 'RULE-SET,me-foreign,Proxy',
-                 'RULE-SET,global,Proxy', 'MATCH,DIRECT']
-        providers = ['Lan', 'Telegram', 'github', 'AppleProxy', 'me-foreign', 'global']
-        mapping = {'Lan': 'Direct', 'me-foreign': 'Global-First', 'global': 'Global'}
-        explicit = {'Direct': 'direct', 'Global-First': 'global', 'Global': 'global'}
-        blocks = plan_blocks(rules, {name: name for name in providers}, mapping)
-        roles = resolve_segment_roles(blocks, explicit)
-        self.assertEqual(roles['merged-segment-02'], 'global')
-        self.assertEqual({name: roles[name] for name in explicit}, explicit)
-
-    def test_all_named_blocks_do_not_require_an_unnamed_role(self):
-        for order in [('A', 'B'), ('B', 'A')]:
-            with self.subTest(order=order):
-                roles = self.resolve([f'RULE-SET,{name},Proxy' for name in order])
-                self.assertEqual(roles, {'First': 'global', 'Second': 'global'})
-
-    def test_unmatched_anchor_is_reported_and_ignored(self):
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
-            blocks = plan_blocks(['RULE-SET,A,Proxy'], {'A': 'A'}, {'A': 'First', 'B': 'Second'})
-        self.assertEqual([block.name for block in blocks], ['First'])
-        self.assertIn("did not match any provider: ['B']", stderr.getvalue())
+            plan = self.parse([seg(["RULE-SET,A,DIRECT"], role="direct", **{"reject-mode": "drop"})])
+        self.assertIsNone(plan.blocks[0].reject_mode)
+        self.assertIn("only used by reject segments", stderr.getvalue())
 
-    def test_named_segment_without_role_is_excluded_without_failing(self):
-        roles = resolve_segment_roles(
-            plan_blocks(['RULE-SET,A,Proxy'], {'A': 'A'}, {'A': 'First'}),
-            {'First': None},
+    def test_reject_routing_must_match_the_declared_mode(self):
+        plan = self.parse([seg(["RULE-SET,A,REJECT"], role="reject", **{"reject-mode": "drop"})])
+        with self.assertRaisesRegex(ValueError, "expected REJECT-DROP"):
+            validate_reject_routing(plan.blocks, {})
+
+    def test_plan_config_uses_the_declared_blocks(self):
+        plan = plan_config({
+            "rule-providers": {"A": {"behavior": "domain"}},
+            "rules": [seg(["RULE-SET,A,DIRECT"], role="direct"), "MATCH,DIRECT"],
+        })
+        self.assertEqual([block.name for block in plan.blocks], ["A-Direct"])
+
+    def test_block_must_not_be_empty(self):
+        with self.assertRaisesRegex(SystemExit, "non-empty list"):
+            self.parse([{"segment": {"role": "global", "rules": []}}])
+
+    def test_repository_config_declares_the_expected_blocks(self):
+        root = Path(__file__).resolve().parents[1]
+        data = yaml.safe_load((root / "config/rules.yaml").read_text(encoding="utf-8"))
+        plan = plan_config(data, source="config/rules.yaml")
+        self.assertEqual(
+            [block.name for block in plan.blocks],
+            ["Lan-Direct", "ChinaMax-domain-China", "Steam-Global", "me-pure-AI", "GoogleEarth-Global"],
         )
-        self.assertEqual(roles, {})
+        self.assertEqual([block.role for block in plan.blocks], ["direct", "china", "global", "ai", "global"])
+
+    def test_segment_block_keeps_sub_rule_wrapper(self):
+        plan = self.parse([
+            seg(["SUB-RULE,(RULE-SET,A),Routing"], role="ai"),
+            "MATCH,DIRECT",
+        ])
+        self.assertEqual(plan.blocks[0].name, "A-AI")
+        self.assertEqual(plan.blocks[0].wrapper, ("SUB-RULE", "Routing"))
 
 
 if __name__ == "__main__":
