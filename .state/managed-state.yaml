@@ -1,109 +1,109 @@
 version: 2
 base_url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main
 providers:
-  Direct-domain:
-    name: Direct-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Direct-domain.mrs
-    path: ./ruleset/Direct-domain.mrs
+  Lan-Direct-domain:
+    name: Lan-Direct-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Lan-Direct-domain.mrs
+    path: ./ruleset/Lan-Direct-domain.mrs
     behavior: domain
     format: mrs
-    fingerprint: 906ed9b3959e7144cb3f877bc4eef4a60f56cbec5166583737b1499d206d878c
-  Direct-classical:
-    name: Direct-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Direct-classical.yaml
-    path: ./ruleset/Direct-classical.yaml
+    fingerprint: 7a7cf7e1df2da6871cb69f465cebfad0c51e3847c11cd77ac9c486040652bff2
+  Lan-Direct-classical:
+    name: Lan-Direct-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Lan-Direct-classical.yaml
+    path: ./ruleset/Lan-Direct-classical.yaml
     behavior: classical
     format: yaml
-    fingerprint: 0538f2f350dbfd7b23d4e5f7f255a52fb2f317f3e6db4401ccccc1bb8015133a
-  Direct-ip:
-    name: Direct-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Direct-ip.mrs
-    path: ./ruleset/Direct-ip.mrs
+    fingerprint: 748d15e75893e4f06c09df2b7df72c24837d701f6217b5f8a1c284501fc8bf5e
+  Lan-Direct-ip:
+    name: Lan-Direct-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Lan-Direct-ip.mrs
+    path: ./ruleset/Lan-Direct-ip.mrs
     behavior: ipcidr
     format: mrs
-    fingerprint: bcd98cfd38313b2442caa69f4e0f78d49ebb397790e4fbbe7692646b58d1447b
-  China-domain:
-    name: China-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/China-domain.mrs
-    path: ./ruleset/China-domain.mrs
+    fingerprint: b5d2f39f389f5311dbe51e0dc2216ff38ccba65b13bd6a60f7f2a7b4c992fe80
+  ChinaMax-domain-China-domain:
+    name: ChinaMax-domain-China-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/ChinaMax-domain-China-domain.mrs
+    path: ./ruleset/ChinaMax-domain-China-domain.mrs
     behavior: domain
     format: mrs
-    fingerprint: 7740b474564f444b1f0679ca5a9d6802993e5f93499d5a7e5483aa40cee1804b
-  China-classical:
-    name: China-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/China-classical.yaml
-    path: ./ruleset/China-classical.yaml
+    fingerprint: 0a7a045dcaa81472c7fec8d91bf7f71d1ba543bbd26d1a2aca86309471b8a76b
+  ChinaMax-domain-China-classical:
+    name: ChinaMax-domain-China-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/ChinaMax-domain-China-classical.yaml
+    path: ./ruleset/ChinaMax-domain-China-classical.yaml
     behavior: classical
     format: yaml
-    fingerprint: a2e20675d1ed5a0a1aee1bd059fc8aab438884febfcc423b1b1d261c4e43fa10
-  China-ip:
-    name: China-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/China-ip.mrs
-    path: ./ruleset/China-ip.mrs
+    fingerprint: 5ff77f375bd49bd5dad667d457726a1f50b66f03eaecffd0748e7707527ea744
+  ChinaMax-domain-China-ip:
+    name: ChinaMax-domain-China-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/ChinaMax-domain-China-ip.mrs
+    path: ./ruleset/ChinaMax-domain-China-ip.mrs
     behavior: ipcidr
     format: mrs
-    fingerprint: 89f8d5f243c3c645b9a123c079de7ff6b8ba18d5eea227aada41a75f193dea00
-  Global-First-domain:
-    name: Global-First-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Global-First-domain.mrs
-    path: ./ruleset/Global-First-domain.mrs
+    fingerprint: 892b7adf279afb0b1db8b22a52ab892374bb5b869bea7a8f0971f7cfe015cf5d
+  Steam-Global-domain:
+    name: Steam-Global-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Steam-Global-domain.mrs
+    path: ./ruleset/Steam-Global-domain.mrs
     behavior: domain
     format: mrs
-    fingerprint: 11b655a2142145a9ef3a05ead749b7c481ebc13e455702abea01f28f589af105
-  Global-First-classical:
-    name: Global-First-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Global-First-classical.yaml
-    path: ./ruleset/Global-First-classical.yaml
+    fingerprint: 96096729ddf8173abd02c6481cfc2af47c0ae40aa11dbb3657f5c5dd78d0fd6f
+  Steam-Global-classical:
+    name: Steam-Global-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Steam-Global-classical.yaml
+    path: ./ruleset/Steam-Global-classical.yaml
     behavior: classical
     format: yaml
-    fingerprint: 32e98a257627c5677780e9474ae8ab145f40116bf1673bfb23300cf642f963a9
-  Global-First-ip:
-    name: Global-First-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Global-First-ip.mrs
-    path: ./ruleset/Global-First-ip.mrs
+    fingerprint: 935bbd5c84decba09ae64c571907bbea3eec85c2dd0a83f443a866980ee7a461
+  Steam-Global-ip:
+    name: Steam-Global-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Steam-Global-ip.mrs
+    path: ./ruleset/Steam-Global-ip.mrs
     behavior: ipcidr
     format: mrs
-    fingerprint: 7953f9c16841b56080693381a740f75593e3d6bca87bd79badd020d05b9ed138
-  AI-domain:
-    name: AI-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/AI-domain.mrs
-    path: ./ruleset/AI-domain.mrs
+    fingerprint: f34f849db36d4dc81cf622294c3c74af6c7c8f7608a38fb4d88e52463726a110
+  me-pure-AI-domain:
+    name: me-pure-AI-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/me-pure-AI-domain.mrs
+    path: ./ruleset/me-pure-AI-domain.mrs
     behavior: domain
     format: mrs
-    fingerprint: c32a74e371fce520aba4521853476bd4853e6d98a6361497c3e848b07d9185df
-  AI-classical:
-    name: AI-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/AI-classical.yaml
-    path: ./ruleset/AI-classical.yaml
+    fingerprint: 73ab1a25b844901318c87b8eaed01c359f35136931a3adce7a2c538ffdc2577c
+  me-pure-AI-classical:
+    name: me-pure-AI-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/me-pure-AI-classical.yaml
+    path: ./ruleset/me-pure-AI-classical.yaml
     behavior: classical
     format: yaml
-    fingerprint: d5c8e8f9b20658bcb9eb8c53552003159f31688b3280f25bd514dc480238713e
-  AI-ip:
-    name: AI-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/AI-ip.mrs
-    path: ./ruleset/AI-ip.mrs
+    fingerprint: a288a764cc968e1f3fd16fb1c6bf8c59da8f222ed165c2ad66818b94a1fae093
+  me-pure-AI-ip:
+    name: me-pure-AI-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/me-pure-AI-ip.mrs
+    path: ./ruleset/me-pure-AI-ip.mrs
     behavior: ipcidr
     format: mrs
-    fingerprint: e71cc5c58add5a1e0ca1fb5467fc192fb30703eac250fb2e94c342657fddd99d
-  Global-domain:
-    name: Global-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Global-domain.mrs
-    path: ./ruleset/Global-domain.mrs
+    fingerprint: 598478555985979f888443eb5942d9170e4dc8ac6b3e53cc5cca828ac32e1077
+  GoogleEarth-Global-domain:
+    name: GoogleEarth-Global-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/GoogleEarth-Global-domain.mrs
+    path: ./ruleset/GoogleEarth-Global-domain.mrs
     behavior: domain
     format: mrs
-    fingerprint: 26980838050200bd1c9c55385f2b73359cc6d0487b8bf83226a61b3e78e1b813
-  Global-classical:
-    name: Global-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Global-classical.yaml
-    path: ./ruleset/Global-classical.yaml
+    fingerprint: e66bf70ed813d752242d1c0a1354b7373a5f84cccfb76c9e183ce1f59780dfa9
+  GoogleEarth-Global-classical:
+    name: GoogleEarth-Global-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/GoogleEarth-Global-classical.yaml
+    path: ./ruleset/GoogleEarth-Global-classical.yaml
     behavior: classical
     format: yaml
-    fingerprint: e174a419ac65cc5363c1b544c590a832d20170b7be0849aefb22f4f76a979fe2
-  Global-ip:
-    name: Global-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Global-ip.mrs
-    path: ./ruleset/Global-ip.mrs
+    fingerprint: 665548c1497a5dee3581bc752d087c876ae79cc0a7b5c9a04ee7277e31724d33
+  GoogleEarth-Global-ip:
+    name: GoogleEarth-Global-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/GoogleEarth-Global-ip.mrs
+    path: ./ruleset/GoogleEarth-Global-ip.mrs
     behavior: ipcidr
     format: mrs
-    fingerprint: af3ac897c33e77cbd324ee2e42271cc5628c1c7f6b4052c6135684d2532ab745
-generation: becfba6a3ffc01943eef2d97957c14830f4889ab3903bd5ea8cc17508f9f15fc
+    fingerprint: 40896ea62ad3796c23296c938b798ba040b4720261e65200821be83956224c95
+generation: 61ece227dcd24b80949c68d84907b98060c546a10b0cbd7ffb19c6661e7f6cd7

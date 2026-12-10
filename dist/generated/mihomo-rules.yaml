@@ -1,125 +1,125 @@
 rule-providers:
-  Direct-domain:
+  Lan-Direct-domain:
     behavior: domain
     interval: 86400
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Direct-domain.mrs
-    path: ./ruleset/Direct-domain.mrs
-  Direct-classical:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Lan-Direct-domain.mrs
+    path: ./ruleset/Lan-Direct-domain.mrs
+  Lan-Direct-classical:
     behavior: classical
     interval: 172800
     type: http
     format: yaml
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Direct-classical.yaml
-    path: ./ruleset/Direct-classical.yaml
-  Direct-ip:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Lan-Direct-classical.yaml
+    path: ./ruleset/Lan-Direct-classical.yaml
+  Lan-Direct-ip:
     behavior: ipcidr
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Direct-ip.mrs
-    path: ./ruleset/Direct-ip.mrs
-  China-domain:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Lan-Direct-ip.mrs
+    path: ./ruleset/Lan-Direct-ip.mrs
+  ChinaMax-domain-China-domain:
     behavior: domain
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/China-domain.mrs
-    path: ./ruleset/China-domain.mrs
-  China-classical:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/ChinaMax-domain-China-domain.mrs
+    path: ./ruleset/ChinaMax-domain-China-domain.mrs
+  ChinaMax-domain-China-classical:
     behavior: classical
     interval: 172800
     type: http
     format: yaml
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/China-classical.yaml
-    path: ./ruleset/China-classical.yaml
-  China-ip:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/ChinaMax-domain-China-classical.yaml
+    path: ./ruleset/ChinaMax-domain-China-classical.yaml
+  ChinaMax-domain-China-ip:
     behavior: ipcidr
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/China-ip.mrs
-    path: ./ruleset/China-ip.mrs
-  Global-First-domain:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/ChinaMax-domain-China-ip.mrs
+    path: ./ruleset/ChinaMax-domain-China-ip.mrs
+  Steam-Global-domain:
     behavior: domain
     interval: 86400
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Global-First-domain.mrs
-    path: ./ruleset/Global-First-domain.mrs
-  Global-First-classical:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Steam-Global-domain.mrs
+    path: ./ruleset/Steam-Global-domain.mrs
+  Steam-Global-classical:
     behavior: classical
     interval: 86400
     type: http
     format: yaml
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Global-First-classical.yaml
-    path: ./ruleset/Global-First-classical.yaml
-  Global-First-ip:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Steam-Global-classical.yaml
+    path: ./ruleset/Steam-Global-classical.yaml
+  Steam-Global-ip:
     behavior: ipcidr
     interval: 86400
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Global-First-ip.mrs
-    path: ./ruleset/Global-First-ip.mrs
-  AI-domain:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Steam-Global-ip.mrs
+    path: ./ruleset/Steam-Global-ip.mrs
+  me-pure-AI-domain:
     behavior: domain
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/AI-domain.mrs
-    path: ./ruleset/AI-domain.mrs
-  AI-classical:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/me-pure-AI-domain.mrs
+    path: ./ruleset/me-pure-AI-domain.mrs
+  me-pure-AI-classical:
     behavior: classical
     interval: 172800
     type: http
     format: yaml
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/AI-classical.yaml
-    path: ./ruleset/AI-classical.yaml
-  AI-ip:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/me-pure-AI-classical.yaml
+    path: ./ruleset/me-pure-AI-classical.yaml
+  me-pure-AI-ip:
     behavior: ipcidr
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/AI-ip.mrs
-    path: ./ruleset/AI-ip.mrs
-  Global-domain:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/me-pure-AI-ip.mrs
+    path: ./ruleset/me-pure-AI-ip.mrs
+  GoogleEarth-Global-domain:
     behavior: domain
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Global-domain.mrs
-    path: ./ruleset/Global-domain.mrs
-  Global-classical:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/GoogleEarth-Global-domain.mrs
+    path: ./ruleset/GoogleEarth-Global-domain.mrs
+  GoogleEarth-Global-classical:
     behavior: classical
     interval: 172800
     type: http
     format: yaml
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/Global-classical.yaml
-    path: ./ruleset/Global-classical.yaml
-  Global-ip:
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/GoogleEarth-Global-classical.yaml
+    path: ./ruleset/GoogleEarth-Global-classical.yaml
+  GoogleEarth-Global-ip:
     behavior: ipcidr
     interval: 172800
     type: http
     format: mrs
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/Global-ip.mrs
-    path: ./ruleset/Global-ip.mrs
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/GoogleEarth-Global-ip.mrs
+    path: ./ruleset/GoogleEarth-Global-ip.mrs
 rules:
-- RULE-SET,Direct-domain,DIRECT
-- RULE-SET,Direct-classical,DIRECT,no-resolve
-- RULE-SET,Direct-ip,DIRECT,no-resolve
-- RULE-SET,China-domain,DIRECT
-- RULE-SET,China-classical,DIRECT,no-resolve
-- RULE-SET,China-ip,DIRECT,no-resolve
-- RULE-SET,Global-First-domain,🌍 国外流量
-- RULE-SET,Global-First-classical,🌍 国外流量,no-resolve
-- RULE-SET,Global-First-ip,🌍 国外流量,no-resolve
-- SUB-RULE,(RULE-SET,AI-domain),AI-Routing
-- SUB-RULE,(RULE-SET,AI-classical,no-resolve),AI-Routing
-- SUB-RULE,(RULE-SET,AI-ip,no-resolve),AI-Routing
-- RULE-SET,Global-domain,🌍 国外流量
-- RULE-SET,Global-classical,🌍 国外流量,no-resolve
-- RULE-SET,Global-ip,🌍 国外流量,no-resolve
+- RULE-SET,Lan-Direct-domain,DIRECT
+- RULE-SET,Lan-Direct-classical,DIRECT,no-resolve
+- RULE-SET,Lan-Direct-ip,DIRECT,no-resolve
+- RULE-SET,ChinaMax-domain-China-domain,DIRECT
+- RULE-SET,ChinaMax-domain-China-classical,DIRECT,no-resolve
+- RULE-SET,ChinaMax-domain-China-ip,DIRECT,no-resolve
+- RULE-SET,Steam-Global-domain,🌍 国外流量
+- RULE-SET,Steam-Global-classical,🌍 国外流量,no-resolve
+- RULE-SET,Steam-Global-ip,🌍 国外流量,no-resolve
+- SUB-RULE,(RULE-SET,me-pure-AI-domain),AI-Routing
+- SUB-RULE,(RULE-SET,me-pure-AI-classical,no-resolve),AI-Routing
+- SUB-RULE,(RULE-SET,me-pure-AI-ip,no-resolve),AI-Routing
+- RULE-SET,GoogleEarth-Global-domain,🌍 国外流量
+- RULE-SET,GoogleEarth-Global-classical,🌍 国外流量,no-resolve
+- RULE-SET,GoogleEarth-Global-ip,🌍 国外流量,no-resolve
 - MATCH,🌍 国外流量
 sub-rules:
   AI-Routing:

@@ -3,65 +3,65 @@
     "rule_set": [
       {
         "type": "remote",
-        "tag": "Direct",
+        "tag": "Lan-Direct",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Direct.srs",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Lan-Direct.srs",
         "update_interval": "2d"
       },
       {
         "type": "remote",
-        "tag": "China",
+        "tag": "ChinaMax-domain-China",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/China.srs",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/ChinaMax-domain-China.srs",
         "update_interval": "2d"
       },
       {
         "type": "remote",
-        "tag": "Global-First",
+        "tag": "Steam-Global",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Global-First.srs",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Steam-Global.srs",
         "update_interval": "2d"
       },
       {
         "type": "remote",
-        "tag": "AI",
+        "tag": "me-pure-AI",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/AI.srs",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/me-pure-AI.srs",
         "update_interval": "2d"
       },
       {
         "type": "remote",
-        "tag": "Global",
+        "tag": "GoogleEarth-Global",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Global.srs",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/GoogleEarth-Global.srs",
         "update_interval": "2d"
       }
     ],
     "rules": [
       {
         "rule_set": [
-          "Direct"
+          "Lan-Direct"
         ],
         "action": "route",
         "outbound": "direct"
       },
       {
         "rule_set": [
-          "China"
+          "ChinaMax-domain-China"
         ],
         "action": "route",
         "outbound": "direct"
       },
       {
         "rule_set": [
-          "Global-First"
+          "Steam-Global"
         ],
         "action": "route",
         "outbound": "🌍 国外流量"
       },
       {
         "rule_set": [
-          "AI"
+          "me-pure-AI"
         ],
         "network": [
           "udp"
@@ -70,14 +70,14 @@
       },
       {
         "rule_set": [
-          "AI"
+          "me-pure-AI"
         ],
         "action": "route",
         "outbound": "🤖 AI"
       },
       {
         "rule_set": [
-          "Global"
+          "GoogleEarth-Global"
         ],
         "action": "route",
         "outbound": "🌍 国外流量"
