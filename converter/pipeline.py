@@ -15,8 +15,8 @@ from .exporters.dns import export_dns
 from .exporters.egern import export_egern
 from .exporters.loon import export_loon
 from .exporters.mihomo import materialize_final_config, normalize_no_active_resolve
-from .data_sources import GEOLITE2_RELEASE
-from .exporters.singbox import ASN_INDEX_FILENAME, export_singbox, export_singbox_dns
+from .data_sources import GEOLITE2_ASSETS
+from .exporters.singbox import collect_required_asns, export_singbox, export_singbox_dns
 from .model import BuildConfig, BuildContext, NormalizedProvider, PlannedBlock, SemanticConfig
 from .optimize import optimize_config
 from .providers import prefetch_provider_texts, process_provider
@@ -79,6 +79,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
         name: hashlib.sha256(text.encode("utf-8")).hexdigest()
         for name, text in prefetch.texts.items()
     }
+    required_asns = collect_required_asns(normalized)  # type: ignore[arg-type]
     print(f"provider processing: {timing.phases['provider processing']:.2f}s")
 
     replacements: dict[str, list[str]] = {}
@@ -200,9 +201,8 @@ def build(config: BuildConfig) -> dict[str, Any]:
                 timing.mark_skipped("refresh complete config")
 
             inputs: dict[str, Any] = {"providers": input_hashes}
-            geolite_index = Path(os.environ.get("GEOLITE2_CACHE_DIR", ".cache/geolite2")) / GEOLITE2_RELEASE / ASN_INDEX_FILENAME
-            if geolite_index.exists():
-                inputs["geolite2_index"] = hashlib.sha256(geolite_index.read_bytes()).hexdigest()
+            if required_asns:
+                inputs["geolite2_assets"] = {asset["name"]: asset["sha256"] for asset in GEOLITE2_ASSETS}
             with timing.phase("atomic dist publish"):
                 generation = build_managed_manifest(config.base_url, final["rule-providers"], inputs)["generation"]
                 (publish_dist / ".generation").write_text(generation + "\n", encoding="utf-8", newline="\n")

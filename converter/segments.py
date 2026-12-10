@@ -18,6 +18,7 @@ rejected instead of being silently merged into a neighbouring segment.
 """
 from __future__ import annotations
 
+import ipaddress
 import sys
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -186,10 +187,27 @@ def parse_segments(
                 raise SystemExit(
                     f"{_prefix(source, index)}: RULE-SET/SUB-RULE rules must be declared inside a segment block"
                 )
-            if kind not in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-REGEX", "IP-CIDR", "IP-CIDR6", "NETWORK"}:
+            if kind not in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "IP-CIDR", "IP-CIDR6", "NETWORK"}:
                 raise SystemExit(
                     f"{_prefix(source, index)}: plain rule kind {kind!r} is not supported across clients"
                 )
+            if kind in {"DOMAIN", "DOMAIN-SUFFIX"}:
+                if len(parts) != 3 or not parts[1] or not parts[2]:
+                    raise SystemExit(f"{_prefix(source, index)}: {kind} needs exactly value and policy: {item!r}")
+            elif kind == "DOMAIN-KEYWORD":
+                if len(parts) < 3 or not ",".join(parts[1:-1]).strip() or not parts[-1]:
+                    raise SystemExit(f"{_prefix(source, index)}: DOMAIN-KEYWORD needs value and policy: {item!r}")
+            elif kind in {"IP-CIDR", "IP-CIDR6"}:
+                modifiers = [part.lower() for part in parts[3:]]
+                if len(parts) < 3 or not parts[1] or not parts[2] or any(modifier != "no-resolve" for modifier in modifiers):
+                    raise SystemExit(f"{_prefix(source, index)}: unsupported {kind} rule: {item!r}")
+                try:
+                    ipaddress.ip_network(parts[1], strict=False)
+                except ValueError as exc:
+                    raise SystemExit(f"{_prefix(source, index)}: invalid CIDR in {kind}: {item!r}") from exc
+            elif kind == "NETWORK":
+                if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"} or not parts[2]:
+                    raise SystemExit(f"{_prefix(source, index)}: unsupported NETWORK rule: {item!r}")
             items.append(item)
             flat.append(item)
             continue
@@ -241,13 +259,14 @@ def parse_segments(
         )
         segments.append(block)
         items.append(block)
-    last_block = max((position for position, item in enumerate(items) if isinstance(item, SegmentBlock)), default=-1)
-    for position, item in enumerate(items):
-        if isinstance(item, str) and parse_match_policy(item) is None and position < last_block:
-            raise SystemExit(
-                f"{source}: plain rules must follow all segment blocks "
-                f"(Loon cannot preserve their order before a block)"
-            )
+    first_block = min((position for position, item in enumerate(items) if isinstance(item, SegmentBlock)), default=-1)
+    if first_block >= 0:
+        for position, item in enumerate(items):
+            if isinstance(item, str) and parse_match_policy(item) is None and position > first_block:
+                raise SystemExit(
+                    f"{source}: plain rules must precede all segment blocks "
+                    f"(Loon evaluates local rules before remote rule sets)"
+                )
     matches = [
         position for position, raw in enumerate(flat) if parse_match_policy(raw) is not None
     ]

@@ -43,16 +43,16 @@ class ParseSegmentsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
             self.parse(["RULE-SET,A,Proxy"])
 
-    def test_plain_rules_must_follow_all_segment_blocks(self):
+    def test_plain_rules_must_precede_all_segment_blocks(self):
         plan = self.parse([
+            "DOMAIN,keep.example,DIRECT",
             seg(["RULE-SET,A,Proxy"]),
             seg(["RULE-SET,B,Proxy"]),
-            "DOMAIN,keep.example,DIRECT",
             "MATCH,DIRECT",
         ])
         self.assertEqual([block.name for block in plan.blocks], ["A-Global", "B-Global"])
-        self.assertEqual(plan.rules[2], "DOMAIN,keep.example,DIRECT")
-        with self.assertRaisesRegex(SystemExit, "must follow all segment blocks"):
+        self.assertEqual(plan.rules[0], "DOMAIN,keep.example,DIRECT")
+        with self.assertRaisesRegex(SystemExit, "must precede all segment blocks"):
             self.parse([
                 seg(["RULE-SET,A,Proxy"]),
                 "DOMAIN,between.example,DIRECT",
@@ -116,11 +116,19 @@ class ParseSegmentsTest(unittest.TestCase):
 
     def test_early_match_is_rejected(self):
         with self.assertRaisesRegex(SystemExit, "MATCH rule must be the final rule"):
-            self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,DIRECT", "DOMAIN,late.example,DIRECT"])
+            self.parse(["MATCH,DIRECT", seg(["RULE-SET,A,Proxy"])])
 
     def test_non_ruleset_sub_rule_syntax_is_rejected(self):
         with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
             self.parse([seg(["RULE-SET,A,Proxy"]), "SUB-RULE,(DOMAIN,plain.example),Missing", "MATCH,DIRECT"])
+
+    def test_match_policy_free_text_is_preserved(self):
+        plan = self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,Joe's Proxy"])
+        self.assertEqual(plan.rules[-1], "MATCH,Joe's Proxy")
+        with self.assertRaisesRegex(SystemExit, "no comma or quote"):
+            self.parse([seg(["RULE-SET,A,Proxy"]), 'MATCH,"A,B"'])
+        with self.assertRaisesRegex(SystemExit, "no comma or quote"):
+            self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,(A,B)"])
 
     def test_match_must_have_exactly_one_policy(self):
         with self.assertRaisesRegex(SystemExit, "no comma or quote"):

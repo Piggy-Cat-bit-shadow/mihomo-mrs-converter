@@ -295,7 +295,7 @@ def fetch_text(
                     if total > effective_limit:
                         raise RuntimeError(f"provider response exceeds {effective_limit} bytes: {url}")
                 raw_bytes = b"".join(chunks)
-                body = raw_bytes.decode("utf-8-sig")
+                body = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
                 cached_bytes = body.encode("utf-8")
 
                 new_meta: dict[str, str] = {}
@@ -346,7 +346,7 @@ def fetch_text(
                             meta["last_modified"] = lm
                         meta["body_sha256"] = hashlib.sha256(body_bytes).hexdigest()
                         _write_cache_meta(cache_path, meta)
-                body = body_bytes.decode("utf-8-sig")
+                body = body_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
                 memory_cache[cache_key] = body
                 return body
             if exc.code not in retryable or attempt == 3:

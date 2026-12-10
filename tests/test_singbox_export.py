@@ -174,6 +174,20 @@ class GeoLiteTest(unittest.TestCase):
             with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", side_effect=AssertionError("cache miss")):
                 self.assertEqual(_default_asn_resolver({"64512"}), {"64512": ["192.0.2.0/24"]})
 
+    def test_tampered_sparse_index_is_ignored(self):
+        payload = b"network,autonomous_system_number\n192.0.2.0/24,64512\n"
+        asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "geolite2" / "release"
+            cache.mkdir(parents=True)
+            (cache / asset["name"]).write_bytes(payload)
+            (cache / "asn-index-v2.json").write_text(json.dumps({
+                "version": 2, "release": "release", "assets": {asset["name"]: asset["sha256"]},
+                "asns": {"64512": ["203.0.113.0/24"]},
+            }), encoding="utf-8")
+            with patch.dict(os.environ, {"GEOLITE2_CACHE_DIR": str(Path(tmp) / "geolite2")}), patch("converter.exporters.singbox.GEOLITE2_RELEASE", "release"), patch("converter.exporters.singbox.GEOLITE2_ASSETS", (asset,)), patch("converter.exporters.singbox.urllib.request.urlopen", side_effect=AssertionError("cache miss")):
+                self.assertEqual(_default_asn_resolver({"64512"}), {"64512": ["192.0.2.0/24"]})
+
     def test_geolite_corrupt_cache_is_replaced(self):
         payload = b"network,autonomous_system_number\n192.0.2.0/24,64512\n"
         asset = {"name": "GeoLite2-ASN-Blocks-IPv4.csv", "url": "https://github.com/example/asset", "sha256": hashlib.sha256(payload).hexdigest()}

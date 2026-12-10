@@ -101,7 +101,7 @@ def split_top_level_commas(text: str) -> list[str]:
             elif char == quote:
                 quote = None
             continue
-        if char in {"'", '"'}:
+        if char == '"':
             quote = char
         elif char == "(":
             depth += 1
@@ -135,7 +135,7 @@ def strip_balanced_outer_parentheses(text: str) -> tuple[str, bool]:
                 escaped = True
             elif char == quote:
                 quote = None
-        elif char in {"'", '"'}:
+        elif char == '"':
             quote = char
         elif char == "(":
             depth += 1
@@ -344,6 +344,10 @@ def parse_match_policy(rule: Any) -> str | None:
         return None
     policy = tail.strip()
     if not policy or "," in policy or '"' in policy:
+        return None
+    if "\n" in policy or "\r" in policy or "\t" in policy:
+        return None
+    if policy.startswith("'") and policy.endswith("'"):
         return None
     return policy
 
