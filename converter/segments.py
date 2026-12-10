@@ -90,6 +90,8 @@ def _validate_plain_text(value: str, context: str) -> None:
         raise SystemExit(f"{context}: control characters are not allowed")
     if '"' in value:
         raise SystemExit(f"{context}: double quotes are not allowed")
+    if "," in value:
+        raise SystemExit(f"{context}: comma is not allowed")
 
 
 def _block_rules(

@@ -131,6 +131,8 @@ def prefetch_provider_texts(
 
     cache_hits = sum(key in memory_cache for key in requests)
     disk_hits = 0
+    if os.environ.get("CONVERTER_OFFLINE") == "1":
+        cache_only = True
     if cache_only:
         if not disk_cache_dir:
             raise RuntimeError("provider cache directory is required in cache-only mode")

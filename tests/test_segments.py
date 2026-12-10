@@ -3,6 +3,7 @@ from pathlib import Path
 
 import yaml
 
+from converter.rules import parse_egern_sub_rule_members
 from converter.segments import (
     expected_reject_policy,
     parse_segments,
@@ -121,6 +122,14 @@ class ParseSegmentsTest(unittest.TestCase):
     def test_non_ruleset_sub_rule_syntax_is_rejected(self):
         with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
             self.parse([seg(["RULE-SET,A,Proxy"]), "SUB-RULE,(DOMAIN,plain.example),Missing", "MATCH,DIRECT"])
+
+    def test_plain_policy_cannot_hide_a_comma(self):
+        with self.assertRaisesRegex(SystemExit, "comma is not allowed"):
+            self.parse(["DOMAIN,example.test,(Proxy,West)", "MATCH,DIRECT"])
+
+    def test_sub_rule_match_with_parentheses_is_terminal(self):
+        validate_sub_rules({"AI": ["NETWORK,UDP,REJECT", "MATCH,Proxy ("]})
+        self.assertEqual(parse_egern_sub_rule_members(["NETWORK,UDP,REJECT", "MATCH,Proxy ("]), [("udp", "REJECT"), ("match", "Proxy (")])
 
     def test_plain_rule_text_and_address_family_are_validated(self):
         with self.assertRaisesRegex(SystemExit, "exactly value and policy"):

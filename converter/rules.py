@@ -291,6 +291,8 @@ def parse_egern_network_rule(rule: Any) -> tuple[str, str] | None:
     """Recognize the conservative top-level/sub-rule NETWORK subset."""
     if not isinstance(rule, str):
         return None
+    if parse_match_policy(rule) is not None:
+        return None
     parts = split_top_level_commas(rule)
     if len(parts) != 3 or parts[0].upper() != "NETWORK" or parts[1].upper() not in {"UDP", "TCP"} or not parts[2]:
         return None
@@ -310,6 +312,12 @@ def parse_egern_sub_rule_members(members: Any) -> list[tuple[str, str]] | None:
     for index, member in enumerate(members):
         if not isinstance(member, str):
             return None
+        match_policy = parse_match_policy(member)
+        if match_policy is not None:
+            if index != len(members) - 1:
+                return None
+            parsed.append(("match", match_policy))
+            continue
         network = parse_egern_network_rule(member)
         parts = split_top_level_commas(member)
         if network is not None:
