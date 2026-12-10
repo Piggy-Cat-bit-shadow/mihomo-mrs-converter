@@ -55,7 +55,7 @@ class StateTest(unittest.TestCase):
             refresh_complete_config(
                 {"rule-providers": {"A": old_a}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Proxy"]},
                 {"rule-providers": {"A": self._provider("A", "new")}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Other"]},
-                previous, self.BASE_URL,
+                previous, self.BASE_URL, allow_state_baseline=True,
             )
 
     def test_refresh_detects_casefold_path_collision(self):

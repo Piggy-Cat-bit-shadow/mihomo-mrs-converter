@@ -65,7 +65,6 @@ def windows_path_key(path: str) -> str:
     separators, "." components, and trailing dots or spaces in each component.
     """
     path = path.replace("/", "\\")
-    path = re.sub(r"\\+", "\\\\", path)
     prefix = ""
     match = re.match(r"^([A-Za-z]):(?=\\)", path)
     if match:
@@ -81,6 +80,7 @@ def windows_path_key(path: str) -> str:
         prefix = "relative"
     if ":" in path:
         raise ValueError(f"NTFS alternate data streams are not allowed in provider paths: {path!r}")
+    path = re.sub(r"\\+", lambda _match: "\\", path)
     normalized = ntpath.normpath(path)
     trimmed = "\\".join(component.rstrip(" .") for component in normalized.split("\\"))
     ordinal_chars = []
