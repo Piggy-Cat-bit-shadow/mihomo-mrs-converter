@@ -64,27 +64,28 @@ def windows_path_key(path: str) -> str:
     case-sensitive filesystem.  Windows ignores separators, case, repeated
     separators, "." components, and trailing dots or spaces in each component.
     """
+    path = path.replace("/", "\\")
+    path = re.sub(r"\\+", "\\\\", path)
     prefix = ""
-    match = re.match(r"^([A-Za-z]):(?=[\\/])", path)
+    match = re.match(r"^([A-Za-z]):(?=\\)", path)
     if match:
         prefix = "drive:" + match.group(1).lower()
         path = path[2:]
-    elif path.startswith(("\\\\", "//")):
+    elif path.startswith("\\\\"):
         prefix = "unc"
         path = path[2:]
-    elif path.startswith(("\\", "/")):
+    elif path.startswith("\\"):
         prefix = "root"
         path = path[1:]
     else:
         prefix = "relative"
     if ":" in path:
         raise ValueError(f"NTFS alternate data streams are not allowed in provider paths: {path!r}")
-    path = re.sub(r"[\\/]+", "\\\\", path)
     normalized = ntpath.normpath(path)
     trimmed = "\\".join(component.rstrip(" .") for component in normalized.split("\\"))
     ordinal_chars = []
     for char in trimmed:
-        if char in {"\u212a", "\u0130"}:
+        if char in {"\u212a", "\u0130", "\u1e9e"}:
             ordinal_chars.append(char)
             continue
         lowered = char.lower()
