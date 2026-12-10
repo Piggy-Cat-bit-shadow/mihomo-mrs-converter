@@ -3,6 +3,13 @@ sub-rules:
   - NETWORK,UDP,REJECT
   - MATCH,🤖 AI
 rule-providers:
+  DeepSeek:
+    type: http
+    behavior: domain
+    format: yaml
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/deepseek.yaml"
+    path: ./ruleset/deepseek.yaml
+    interval: 172800
   me-China:
     type: http    
     behavior: classical
@@ -358,6 +365,7 @@ rules:
 - RULE-SET,Lan,DIRECT
 - RULE-SET,private,DIRECT
 - RULE-SET,me-China,DIRECT
+- RULE-SET,DeepSeek,DIRECT
 - RULE-SET,wechat,DIRECT
 - RULE-SET,apple,DIRECT
 - RULE-SET,icloud,DIRECT
@@ -368,6 +376,9 @@ rules:
 - RULE-SET,BaiDuTieBa,DIRECT
 - RULE-SET,alibaba-domain,DIRECT
 - RULE-SET,alibaba,DIRECT
+- RULE-SET,ChinaMax-domain,DIRECT
+- RULE-SET,ChinaMax-classical,DIRECT
+- RULE-SET,ChinaMax-ip,DIRECT,no-resolve
 - RULE-SET,Steam,🌍 国外流量
 - RULE-SET,me-foreign,🌍 国外流量
 - RULE-SET,Scholar-Foreign,🌍 国外流量
@@ -402,7 +413,4 @@ rules:
 - RULE-SET,youtube,🌍 国外流量
 - RULE-SET,google,🌍 国外流量
 - RULE-SET,global,🌍 国外流量
-- RULE-SET,ChinaMax-domain,DIRECT
-- RULE-SET,ChinaMax-classical,DIRECT
-- RULE-SET,ChinaMax-ip,DIRECT,no-resolve
 - MATCH,🌍 国外流量
