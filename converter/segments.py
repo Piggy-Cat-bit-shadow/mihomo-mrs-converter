@@ -175,6 +175,12 @@ def parse_segments(
                 raise SystemExit(
                     f"{_prefix(source, index)}: RULE-SET/SUB-RULE rules must be declared inside a segment block"
                 )
+            if kind == "MATCH":
+                if len(parts) != 2 or not parts[1].strip():
+                    raise SystemExit(
+                        f"{_prefix(source, index)}: MATCH must have exactly one non-empty policy"
+                    )
+                item = f"MATCH,{parts[1].strip()}"
             items.append(item)
             flat.append(item)
             continue

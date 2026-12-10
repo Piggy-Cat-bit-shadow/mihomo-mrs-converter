@@ -115,6 +115,10 @@ class ParseSegmentsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
             self.parse([seg(["RULE-SET,A,Proxy"]), "SUB-RULE,(DOMAIN,plain.example),Missing", "MATCH,DIRECT"])
 
+    def test_match_must_have_exactly_one_policy(self):
+        with self.assertRaisesRegex(SystemExit, "exactly one non-empty policy"):
+            self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,DIRECT,EXTRA"])
+
     def test_whitespace_around_match_is_normalized(self):
         validate_sub_rules({"AI-Routing": ["NETWORK,UDP,REJECT", "MATCH ,DIRECT"]})
 

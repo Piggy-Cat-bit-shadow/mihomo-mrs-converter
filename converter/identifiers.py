@@ -8,6 +8,16 @@ from pathlib import Path
 # Safe identifier: alphanumeric, dots, _, dashes.
 # Explicitly rejects: empty, '.', '..', '/', '\', control characters, whitespace.
 ARTIFACT_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+WINDOWS_RESERVED = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{index}" for index in range(1, 10)}
+    | {f"LPT{index}" for index in range(1, 10)}
+)
+
+
+def _reserved_windows_name(name: str) -> bool:
+    stem = name.split(".", 1)[0].upper()
+    return stem in WINDOWS_RESERVED or name.endswith((".", " "))
 
 
 def is_valid_artifact_id(name: str) -> bool:
@@ -16,6 +26,8 @@ def is_valid_artifact_id(name: str) -> bool:
     if name in {".", ".."}:
         return False
     if "\x00" in name or "/" in name or "\\" in name:
+        return False
+    if _reserved_windows_name(name):
         return False
     return bool(ARTIFACT_ID_RE.fullmatch(name))
 
@@ -31,6 +43,8 @@ def validate_artifact_id(name: str, context: str = "artifact identifier") -> str
         raise SystemExit(f"{context}: dangerous path reference is not allowed: {name!r}")
     if "/" in name or "\\" in name or "\x00" in name:
         raise SystemExit(f"{context}: path separator or control character not allowed: {name!r}")
+    if _reserved_windows_name(name):
+        raise SystemExit(f"{context}: Windows reserved device name is not allowed: {name!r}")
     if not ARTIFACT_ID_RE.fullmatch(name):
         raise SystemExit(f"{context}: contains unsupported characters: {name!r}")
     return name
