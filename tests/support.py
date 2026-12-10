@@ -69,6 +69,7 @@ def infer_blocks(
 
     Production input declares blocks explicitly; this helper only keeps the
     unit tests focused on optimization rather than duplicating block syntax.
+    It intentionally does not model anchors or positional identities.
     """
     sources = dict(sources or {})
     mapping = dict(mapping or {})
@@ -113,7 +114,7 @@ def infer_blocks(
             providers.append(next_reference.provider)
             index += 1
         ordinal += 1
-        name = anchor or f"merged-segment-{ordinal:02d}"
+        name = anchor or f"segment-{ordinal:02d}"
         blocks.append(
             PlannedBlock(
                 start=start,

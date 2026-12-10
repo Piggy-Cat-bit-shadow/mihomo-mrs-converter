@@ -25,7 +25,7 @@ from typing import Any
 
 from .identifiers import is_valid_artifact_id
 from .model import PlannedBlock
-from .rules import parse_ruleset_reference, ruleset_routing_signature, simple_ruleset_wrapper
+from .rules import find_ruleset_refs, parse_ruleset_reference, ruleset_routing_signature, simple_ruleset_wrapper
 
 VALID_ROLES = frozenset({"direct", "ai", "global", "china", "reject"})
 VALID_REJECT_MODES = frozenset({"reject", "drop"})
@@ -161,9 +161,9 @@ def parse_segments(
     names: dict[str, int] = {}
     for index, item in enumerate(value):
         if isinstance(item, str):
-            if simple_ruleset_wrapper(item) is not None:
+            if find_ruleset_refs(item):
                 raise SystemExit(
-                    f"{_prefix(source, index)}: RULE-SET rules must be declared inside a segment block"
+                    f"{_prefix(source, index)}: RULE-SET references must be declared inside a segment block"
                 )
             items.append(item)
             flat.append(item)
@@ -216,6 +216,15 @@ def parse_segments(
         )
         segments.append(block)
         items.append(block)
+    lowered = {name.lower(): name for name in names}
+    for folded, name in lowered.items():
+        for protocol in ("udp", "tcp"):
+            suffix = f"-{protocol}"
+            if folded.endswith(suffix) and folded[: -len(suffix)] in lowered:
+                raise SystemExit(
+                    f"{source}: segment name {name!r} collides with the derived Loon conditional "
+                    f"resource of segment {lowered[folded[: -len(suffix)]]!r}"
+                )
     return SegmentPlan(tuple(items), tuple(flat), tuple(blocks), tuple(segments))
 
 

@@ -16,7 +16,7 @@ class UniqueYamlTest(unittest.TestCase):
     def test_nested_duplicate_provider_key(self):
         self.assert_duplicate("rule-providers:\n  A: {}\n  A: {}\n", "A")
 
-    def test_nested_duplicate_segment_anchor(self):
+    def test_nested_duplicate_key(self):
         self.assert_duplicate("segments:\n  Lan: {name: Direct, role: direct}\n  Lan: {name: Other, role: china}\n", "Lan")
 
     def test_nested_duplicate_policy_map_key(self):

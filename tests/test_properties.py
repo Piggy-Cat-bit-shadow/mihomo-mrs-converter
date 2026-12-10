@@ -241,7 +241,7 @@ class RoutingPreservationPropertyTest(unittest.TestCase):
 
 
 class IdentityInsertionPropertyTest(unittest.TestCase):
-    def test_inserting_an_unrelated_segment_never_renames_anchored_artifacts(self):
+    def test_inserting_an_unrelated_segment_never_renames_named_artifacts(self):
         rng = random.Random(777)
         for _case in range(150):
             anchors = [f"A{index}" for index in range(rng.randint(1, 4))]

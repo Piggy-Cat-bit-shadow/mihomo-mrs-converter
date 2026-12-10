@@ -150,9 +150,9 @@ Egern、Loon 和 Sing-box 也支持当前项目使用的部分简单 `SUB-RULE` 
 
 构建按“解析一次、到处投影”组织，避免每个客户端重复解析同一批规则：
 
-- `converter/segments.py`：唯一的 segment 规划器。按连续 RULE-SET、wrapper、policy 和显式 source key 规划分组，同时服务构建、静态 preflight 和生产审计；不再按序号或文件名后缀推断身份。
+- `converter/segments.py`：唯一的 segment 解析/规划器。读取 `rules.yaml` 中显式的 `segment` 块，校验 role、成员 wrapper/policy、名称唯一性和 Loon 条件资源名冲突；构建、静态 preflight 和生产审计共用同一份解析，不再按连续规则或 anchor 推断身份。
 - `converter/providers.py` + `converter/payload.py`：provider 下载与规范化，把每条规则解析成类型化 payload（domain 条目、CIDR 条目、classical 规则），后续阶段不再重新 split 字符串。
-- `converter/optimize.py`：在规划好的分组上合并相邻 provider、按语义安全去重、生成最终 provider 身份，并改写规则引用。
+- `converter/optimize.py`：只在声明的块内合并 provider、按语义安全去重、生成 `<segment>-<behavior>` 身份，并改写规则引用；相邻同 policy 的块不会被合并。
 - `converter/views.py`：按 segment 与 DNS group 生成共享视图（已去重），Mihomo / Egern / Loon / Sing-box / DNS 导出器只负责投影到各自格式。
 - `converter/spec.py`、`validate.py`、`preflight.py`、`audit.py`、`production_audit.py`：输入契约与产物审计相互独立，preflight 不导入构建管线。
 
@@ -162,4 +162,4 @@ Egern、Loon 和 Sing-box 也支持当前项目使用的部分简单 `SUB-RULE` 
 - 所有生成的文本文件固定使用 LF，Windows 与 Linux 构建产生相同字节。
 - 独立的 MRS / SRS 编译并行执行；每个产物有独立文件，顺序与内容不受线程数影响。
 
-在本机（Windows，51 个 provider，同一缓存与同一 mihomo/sing-box 二进制，交替运行取中位数）实测：热缓存下核心构建从 35.5s 降到 13.6s，冷缓存从 43.4s 降到 18.1s。`dist/`（43 个文件）与 `.state/managed-state.yaml` 与重构前逐字节一致；重构前的 Windows 构建因换行符差异需按 LF 归一后比较，该差异已在本轮修复。
+在本机（Windows，同一缓存与同一 mihomo/sing-box 二进制，交替运行取中位数）实测：热缓存下核心构建约 13–17s，冷缓存（首次下载）约 58s。显式块重构前后，各段 domain/ip MRS、classical YAML 与全部 DNS 产物逐字节一致；只有段名、产物路径、URL 与客户端 tag 按新命名规则改变。

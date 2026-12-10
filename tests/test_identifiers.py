@@ -11,7 +11,7 @@ class IdentifiersTest(unittest.TestCase):
         valid_cases = [
             "valid-name",
             "China-domain",
-            "merged-segment-01-ip",
+            "segment-01-ip",
             "provider.123",
             "A_B_C",
             "v1.0.0",

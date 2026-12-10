@@ -39,7 +39,7 @@ class OptimizeTest(unittest.TestCase):
         final = optimize_config(semantic)
         self.assertEqual(
             final.rules,
-            ("RULE-SET,merged-segment-01-domain,Proxy", "DOMAIN,barrier.example,DIRECT", "RULE-SET,merged-segment-02-domain,Proxy"),
+            ("RULE-SET,segment-01-domain,Proxy", "DOMAIN,barrier.example,DIRECT", "RULE-SET,segment-02-domain,Proxy"),
         )
 
     def test_metadata_conflict_falls_back_to_original_providers(self):
@@ -75,10 +75,10 @@ class OptimizeTest(unittest.TestCase):
         )
         final = optimize_config(semantic)
         self.assertEqual(
-            rendered(final.provider_map()["merged-segment-01-classical"].payload),
+            rendered(final.provider_map()["segment-01-classical"].payload),
             ["DOMAIN,a.example,DIRECT", "DOMAIN,shared.example,DIRECT", "DOMAIN,shared.example,DIRECT", "DOMAIN,b.example,DIRECT"],
         )
-        self.assertEqual(final.rules, ("RULE-SET,merged-segment-01-classical,Proxy",))
+        self.assertEqual(final.rules, ("RULE-SET,segment-01-classical,Proxy",))
 
     def test_empty_extras_are_preserved(self):
         semantic = semantic_config(
@@ -196,7 +196,7 @@ class SubRuleReferenceTest(unittest.TestCase):
         final = optimize_config(semantic, {"Direct": "Direct"})
         self.assertEqual(
             [provider.name for provider in final.providers],
-            ["merged-segment-01-domain", "merged-segment-02-domain"],
+            ["segment-01-domain", "segment-02-domain"],
         )
 
     def test_named_block_maps_the_expected_provider(self):
