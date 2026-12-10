@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 import tempfile
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import yaml
 
 from converter.model import BuildConfig
+from converter.net import provider_cache_path
 from converter.pipeline import build
 from converter.preflight import PreflightError, run_preflight
 from converter.production_audit import audit_production
@@ -31,6 +33,7 @@ class ProductionAuditTest(unittest.TestCase):
         self.dist = self.root / "dist"
         self.input = self.root / "rules.yaml"
         self.export = self.root / "export.yaml"
+        self.cache = self.root / "cache"
         self.export.write_text(yaml.safe_dump({
             "dns": {"groups": {"China": {"roles": ["direct", "china"]}, "Global": {"roles": ["ai", "global"]}}},
         }), encoding="utf-8")
@@ -58,15 +61,27 @@ class ProductionAuditTest(unittest.TestCase):
             "sub-rules": sub_rules if sub_rules is not None else {"AI-Routing": ["NETWORK,UDP,REJECT", "MATCH,🤖 AI"]},
             "rules": rules,
         }, allow_unicode=True), encoding="utf-8")
+        self.seed_cache()
 
-    def fetch(self, url, headers, cache):
+    def seed_cache(self):
+        body = b"payload:\n- example.com\n"
+        for provider in yaml.safe_load(self.input.read_text(encoding="utf-8"))["rule-providers"].values():
+            headers = provider.get("header")
+            path = provider_cache_path(self.cache, provider["url"], headers if isinstance(headers, dict) else None)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+            path.with_name(path.name + ".meta").write_text(
+                json.dumps({"body_sha256": hashlib.sha256(body).hexdigest()}), encoding="utf-8"
+            )
+
+    def fetch(self, *args, **kwargs):
         return "payload:\n- example.com\n"
 
     def build(self):
         with patch("converter.net.fetch_text", side_effect=self.fetch):
             return build(BuildConfig(
                 self.input, self.dist, "https://example.invalid/repo/main", self.mihomo, self.sing_box,
-                export_config=self.export,
+                export_config=self.export, provider_cache=self.cache,
             ))
 
     def audit(self):
@@ -77,6 +92,7 @@ class ProductionAuditTest(unittest.TestCase):
                 input_path=self.input,
                 mihomo_bin=self.mihomo,
                 sing_box_bin=self.sing_box,
+                provider_cache=self.cache,
             )
 
     def test_clean_build_passes(self):
@@ -176,6 +192,7 @@ class ProductionAuditTest(unittest.TestCase):
         self.export.write_text(yaml.safe_dump({
             "dns": {"groups": {"China": {"roles": ["direct"]}}},
         }), encoding="utf-8")
+        self.seed_cache()
         self.build()
         self.audit()
 

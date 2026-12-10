@@ -1,5 +1,6 @@
 """Single semantic build pipeline: normalize, optimize, materialize, publish."""
 
+import hashlib
 import os
 import shutil
 import tempfile
@@ -52,7 +53,9 @@ def build(config: BuildConfig) -> dict[str, Any]:
 
     context = BuildContext(memory_cache={}, used_names=set(referenced))
     prefetch_started = time.perf_counter()
-    prefetch = prefetch_provider_texts(providers, referenced, context.memory_cache, config.provider_cache)
+    prefetch = prefetch_provider_texts(
+        providers, referenced, context.memory_cache, config.provider_cache, config.provider_cache_only
+    )
     timing.phases["provider prefetch"] = time.perf_counter() - prefetch_started
     timing.notes["provider prefetch"] = (
         f"{len(referenced)} providers (unique: {prefetch.unique_requests}, mem-hits: {prefetch.cache_hits}, "
@@ -71,6 +74,10 @@ def build(config: BuildConfig) -> dict[str, Any]:
         normalized.extend(generated)
         print(f"{name}: ok ({sum(len(item.payload) for item in generated)} rules -> {', '.join(item.name for item in generated)})")
     timing.phases["provider processing"] = time.perf_counter() - processing_started
+    input_hashes = {
+        name: hashlib.sha256(text.encode("utf-8")).hexdigest()
+        for name, text in prefetch.texts.items()
+    }
     print(f"provider processing: {timing.phases['provider processing']:.2f}s")
 
     replacements: dict[str, list[str]] = {}
@@ -192,7 +199,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
                 timing.mark_skipped("refresh complete config")
 
             with timing.phase("atomic dist publish"):
-                generation = build_managed_manifest(config.base_url, final["rule-providers"])["generation"]
+                generation = build_managed_manifest(config.base_url, final["rule-providers"], {"providers": input_hashes})["generation"]
                 (publish_dist / ".generation").write_text(generation + "\n", encoding="utf-8", newline="\n")
                 if old_dist.exists():
                     shutil.rmtree(old_dist)
@@ -200,7 +207,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
                     os.replace(config.dist, old_dist)
                 os.replace(publish_dist, config.dist)
             with timing.phase("managed-state write"):
-                write_managed_manifest(config.dist, config.base_url, final["rule-providers"])
+                write_managed_manifest(config.dist, config.base_url, final["rule-providers"], {"providers": input_hashes})
             if refreshed_complete is not None and complete_output is not None:
                 with timing.phase("write complete config"):
                     write_yaml_atomic(complete_output, refreshed_complete)

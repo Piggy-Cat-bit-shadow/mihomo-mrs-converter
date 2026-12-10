@@ -9,6 +9,7 @@ and is caught; source-side contract violations are rejected before the rebuild.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import shutil
 import tempfile
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from .export_config import load_export_profile
 from .model import BuildConfig
+from .net import provider_cache_path
 from .pipeline import build
 from .segments import plan_config, validate_conditional_names, validate_reject_routing, validate_sub_rules
 from .spec import validate_input_schema
@@ -77,6 +79,7 @@ def _rebuild(
         sing_box_bin=sing_box_bin,
         export_config=export_config,
         provider_cache=provider_cache,
+        provider_cache_only=True,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         build(config)
@@ -92,7 +95,7 @@ def audit_production(
     base_url: str | None = None,
 ) -> None:
     input_path = input_path or root.parent / "config/rules.yaml"
-    _check_input(input_path, export_config)
+    source = _check_input(input_path, export_config)
 
     manifest = read_managed_manifest(root)
     if manifest is None:
@@ -103,6 +106,24 @@ def audit_production(
     base_url = expected_base
     if not isinstance(base_url, str) or not base_url:
         raise ValueError("production state manifest has no base URL")
+
+    inputs = manifest.get("inputs")
+    if not isinstance(inputs, dict) or not isinstance(inputs.get("providers"), dict):
+        raise ValueError("production state manifest has no locked provider inputs")
+    cache_dir = provider_cache or Path(".cache/providers")
+    for name, digest in inputs["providers"].items():
+        provider = (source.get("rule-providers") or {}).get(name)
+        if not isinstance(provider, dict) or not isinstance(provider.get("url"), str):
+            raise ValueError(f"production input provider is missing for locked hash: {name}")
+        headers = provider.get("header")
+        cache_path = provider_cache_path(
+            cache_dir, provider["url"], headers if isinstance(headers, dict) else None
+        )
+        if not cache_path.exists():
+            raise ValueError(f"provider cache is missing for locked input {name}: {cache_path}")
+        actual = hashlib.sha256(cache_path.read_bytes()).hexdigest()
+        if actual != digest:
+            raise ValueError(f"provider cache changed for locked input {name}: {actual} != {digest}")
 
     profile_path = export_config or root.parent / "config/export.yaml"
     profile = load_export_profile(profile_path if profile_path.exists() else None)

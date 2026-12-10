@@ -92,7 +92,11 @@ RequestEntry = tuple[str, dict[str, str] | None, list[str], list[int]]
 
 
 def prefetch_provider_texts(
-    providers: dict[str, dict[str, Any]], referenced: set[str], memory_cache: dict[object, str], disk_cache_dir: Path | None = None
+    providers: dict[str, dict[str, Any]],
+    referenced: set[str],
+    memory_cache: dict[object, str],
+    disk_cache_dir: Path | None = None,
+    cache_only: bool = False,
 ) -> ProviderPrefetch:
     requests: dict[RequestKey, RequestEntry] = {}
     for name, provider in providers.items():
@@ -127,7 +131,25 @@ def prefetch_provider_texts(
 
     cache_hits = sum(key in memory_cache for key in requests)
     disk_hits = 0
-    if disk_cache_dir:
+    if cache_only:
+        if not disk_cache_dir:
+            raise RuntimeError("provider cache directory is required in cache-only mode")
+        for key, (url, headers, _names, limits) in requests.items():
+            cache_path = net.provider_cache_path(disk_cache_dir, url, headers)
+            if key in memory_cache:
+                continue
+            if not cache_path.exists():
+                raise RuntimeError(f"provider cache is missing: {url}")
+            meta = net._read_cache_meta(cache_path)
+            if "body_sha256" in meta and hashlib.sha256(cache_path.read_bytes()).hexdigest() != meta["body_sha256"]:
+                raise RuntimeError(f"provider cache is corrupt: {url}")
+            positive = [lim for lim in limits if lim > 0]
+            effective_limit = min(positive) if positive else net.MAX_PROVIDER_BYTES
+            if cache_path.stat().st_size > effective_limit:
+                raise RuntimeError(f"provider response exceeds {effective_limit} bytes: {url}")
+            memory_cache[key] = cache_path.read_text(encoding="utf-8")
+            disk_hits += 1
+    elif disk_cache_dir:
         for key, (url, headers, _names, limits) in requests.items():
             cache_path = net.provider_cache_path(disk_cache_dir, url, headers)
             if key not in memory_cache and net.fresh_provider_cache(cache_path):

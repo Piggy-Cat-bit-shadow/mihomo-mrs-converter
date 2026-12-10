@@ -148,6 +148,7 @@ class BuildConfig:
     export_config: Path | None = None
     bootstrap_managed: bool = False
     provider_cache: Path | None = None
+    provider_cache_only: bool = False
 
 
 @dataclass

@@ -220,13 +220,14 @@ def fetch_text(
     memory_cache: dict[object, str],
     disk_cache_dir: Path | None = None,
     size_limit: int | None = None,
+    cache_only: bool = False,
 ) -> str:
     cache_key = request_cache_key(url, headers)
     if cache_key in memory_cache:
         return memory_cache[cache_key]
     effective_limit = min(size_limit, MAX_PROVIDER_BYTES) if (size_limit and size_limit > 0) else MAX_PROVIDER_BYTES
     cache_path = provider_cache_path(disk_cache_dir, url, headers) if disk_cache_dir else None
-    if cache_path and fresh_provider_cache(cache_path):
+    if cache_path and cache_path.exists() and (cache_only or fresh_provider_cache(cache_path)):
         meta = _read_cache_meta(cache_path)
         body_ok = True
         if "body_sha256" in meta:
@@ -238,6 +239,8 @@ def fetch_text(
             body = cache_path.read_text(encoding="utf-8")
             memory_cache[cache_key] = body
             return body
+    if cache_only:
+        raise RuntimeError(f"provider cache is missing or corrupt: {url}")
 
     validate_fetch_url(url)
     request_headers = {"User-Agent": DEFAULT_USER_AGENT}

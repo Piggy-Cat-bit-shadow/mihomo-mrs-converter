@@ -17,7 +17,9 @@ def provider_fingerprint(provider: dict[str, Any]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def build_managed_manifest(base_url: str, providers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def build_managed_manifest(
+    base_url: str, providers: dict[str, dict[str, Any]], inputs: dict[str, Any] | None = None
+) -> dict[str, Any]:
     manifest = {
         "version": 2,
         "base_url": base_url.rstrip("/"),
@@ -26,7 +28,11 @@ def build_managed_manifest(base_url: str, providers: dict[str, dict[str, Any]]) 
             for name, provider in providers.items()
         },
     }
-    manifest["generation"] = provider_fingerprint({"base_url": manifest["base_url"], "providers": manifest["providers"]})
+    if inputs is not None:
+        manifest["inputs"] = inputs
+    manifest["generation"] = provider_fingerprint(
+        {"base_url": manifest["base_url"], "providers": manifest["providers"], "inputs": manifest.get("inputs", {})}
+    )
     return manifest
 
 
@@ -60,8 +66,10 @@ def read_managed_manifest(dist: Path) -> dict[str, Any] | None:
     return manifest
 
 
-def write_managed_manifest(dist: Path, base_url: str, providers: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    manifest = build_managed_manifest(base_url, providers)
+def write_managed_manifest(
+    dist: Path, base_url: str, providers: dict[str, dict[str, Any]], inputs: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    manifest = build_managed_manifest(base_url, providers, inputs)
     path = managed_manifest_path(dist)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_yaml_atomic(path, manifest)
