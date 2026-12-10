@@ -10,13 +10,6 @@
       },
       {
         "type": "remote",
-        "tag": "ChinaMax-domain-China",
-        "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/ChinaMax-domain-China.srs",
-        "update_interval": "2d"
-      },
-      {
-        "type": "remote",
         "tag": "Steam-Global",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Steam-Global.srs",
@@ -35,19 +28,19 @@
         "format": "binary",
         "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/GoogleEarth-Global.srs",
         "update_interval": "2d"
+      },
+      {
+        "type": "remote",
+        "tag": "ChinaMax-domain-China",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/ChinaMax-domain-China.srs",
+        "update_interval": "2d"
       }
     ],
     "rules": [
       {
         "rule_set": [
           "Lan-Direct"
-        ],
-        "action": "route",
-        "outbound": "direct"
-      },
-      {
-        "rule_set": [
-          "ChinaMax-domain-China"
         ],
         "action": "route",
         "outbound": "direct"
@@ -81,6 +74,13 @@
         ],
         "action": "route",
         "outbound": "🌍 国外流量"
+      },
+      {
+        "rule_set": [
+          "ChinaMax-domain-China"
+        ],
+        "action": "route",
+        "outbound": "direct"
       }
     ],
     "final": "🌍 国外流量"

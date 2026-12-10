@@ -15,8 +15,6 @@ payload:
 - DOMAIN-KEYWORD,fbcdn
 - DOMAIN-KEYWORD,twitter
 - DOMAIN-KEYWORD,spotify
-- DOMAIN-KEYWORD,musical.ly
-- DOMAIN-KEYWORD,tiktok
 - DOMAIN-WILDCARD,clients*.google.com
 - DOMAIN-WILDCARD,mtalk*.google.com
 - DOMAIN-KEYWORD,openai
@@ -48,7 +46,9 @@ payload:
 - DOMAIN-KEYWORD,amazon
 - DOMAIN-KEYWORD,bbcfmt
 - DOMAIN-KEYWORD,jav
+- DOMAIN-KEYWORD,musical.ly
 - DOMAIN-KEYWORD,pinterest
+- DOMAIN-KEYWORD,tiktok
 - DOMAIN-KEYWORD,twimg
 - DOMAIN-KEYWORD,voddazn
 - DOMAIN-KEYWORD,wikileaks

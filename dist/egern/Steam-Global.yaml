@@ -1213,34 +1213,6 @@ domain_suffix_set:
 - spotifynewsroom.jp
 - spotilocal.com
 - tospotify.com
-- bytedapm.com
-- bytegecko-i18n.com
-- byteintlapi.com
-- byteoversea.com
-- capcut.com
-- capcutapi.com
-- capcutapi.us
-- capcutstatic.com
-- ibytedtos.com
-- ibyteimg.com
-- ipstatp.com
-- isnssdk.com
-- marscode.com
-- muscdn.com
-- musical.ly
-- sgpstatp.com
-- snssdk.com
-- tik-tokapi.com
-- tiktok.com
-- tiktokcdn-us.com
-- tiktokcdn.com
-- tiktokd.net
-- tiktokd.org
-- tiktokmusic.app
-- tiktokv.com
-- tiktokv.us
-- trae.ai
-- ttwebview.com
 domain_set:
 - developer.apple.com
 - devimages-cdn.apple.com
@@ -1269,10 +1241,6 @@ domain_set:
 - spotify.com.edgesuite.net
 - spotify.map.fastly.net
 - spotify.map.fastlylb.net
-- lf16-effectcdn.byteeffecttos-g.com
-- lf16-pkgcdn.pitaya-clientai.com
-- p16-tiktokcdn-com.akamaized.net
-- trae-api-sg.mchost.guru
 domain_keyword_set:
 - steambroadcast
 - steamstore
@@ -1290,8 +1258,6 @@ domain_keyword_set:
 - fbcdn
 - twitter
 - spotify
-- musical.ly
-- tiktok
 no_resolve: true
 ip_cidr_set:
 - 109.239.140.0/24

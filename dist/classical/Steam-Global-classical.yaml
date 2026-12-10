@@ -42,6 +42,3 @@ payload:
 - DOMAIN-KEYWORD,twitter
 - DOMAIN-KEYWORD,spotify
 - PROCESS-NAME,com.spotify.music
-- DOMAIN-KEYWORD,musical.ly
-- DOMAIN-KEYWORD,tiktok
-- PROCESS-NAME,com.zhiliaoapp.musically

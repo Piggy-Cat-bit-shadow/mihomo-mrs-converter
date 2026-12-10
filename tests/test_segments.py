@@ -171,9 +171,9 @@ class ParseSegmentsTest(unittest.TestCase):
         plan = plan_config(data, source="config/rules.yaml")
         self.assertEqual(
             [block.name for block in plan.blocks],
-            ["Lan-Direct", "ChinaMax-domain-China", "Steam-Global", "me-pure-AI", "GoogleEarth-Global"],
+            ["Lan-Direct", "Steam-Global", "me-pure-AI", "GoogleEarth-Global", "ChinaMax-domain-China"],
         )
-        self.assertEqual([block.role for block in plan.blocks], ["direct", "china", "global", "ai", "global"])
+        self.assertEqual([block.role for block in plan.blocks], ["direct", "global", "ai", "global", "china"])
 
     def test_segment_block_keeps_sub_rule_wrapper(self):
         plan = self.parse([

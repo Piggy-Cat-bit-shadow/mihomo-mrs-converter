@@ -22,27 +22,6 @@ providers:
     behavior: ipcidr
     format: mrs
     fingerprint: b5d2f39f389f5311dbe51e0dc2216ff38ccba65b13bd6a60f7f2a7b4c992fe80
-  ChinaMax-domain-China-domain:
-    name: ChinaMax-domain-China-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/ChinaMax-domain-China-domain.mrs
-    path: ./ruleset/ChinaMax-domain-China-domain.mrs
-    behavior: domain
-    format: mrs
-    fingerprint: 0a7a045dcaa81472c7fec8d91bf7f71d1ba543bbd26d1a2aca86309471b8a76b
-  ChinaMax-domain-China-classical:
-    name: ChinaMax-domain-China-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/ChinaMax-domain-China-classical.yaml
-    path: ./ruleset/ChinaMax-domain-China-classical.yaml
-    behavior: classical
-    format: yaml
-    fingerprint: 5ff77f375bd49bd5dad667d457726a1f50b66f03eaecffd0748e7707527ea744
-  ChinaMax-domain-China-ip:
-    name: ChinaMax-domain-China-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/ChinaMax-domain-China-ip.mrs
-    path: ./ruleset/ChinaMax-domain-China-ip.mrs
-    behavior: ipcidr
-    format: mrs
-    fingerprint: 892b7adf279afb0b1db8b22a52ab892374bb5b869bea7a8f0971f7cfe015cf5d
   Steam-Global-domain:
     name: Steam-Global-domain
     url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Steam-Global-domain.mrs
@@ -106,6 +85,27 @@ providers:
     behavior: ipcidr
     format: mrs
     fingerprint: 40896ea62ad3796c23296c938b798ba040b4720261e65200821be83956224c95
+  ChinaMax-domain-China-domain:
+    name: ChinaMax-domain-China-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/ChinaMax-domain-China-domain.mrs
+    path: ./ruleset/ChinaMax-domain-China-domain.mrs
+    behavior: domain
+    format: mrs
+    fingerprint: 0a7a045dcaa81472c7fec8d91bf7f71d1ba543bbd26d1a2aca86309471b8a76b
+  ChinaMax-domain-China-classical:
+    name: ChinaMax-domain-China-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/ChinaMax-domain-China-classical.yaml
+    path: ./ruleset/ChinaMax-domain-China-classical.yaml
+    behavior: classical
+    format: yaml
+    fingerprint: 5ff77f375bd49bd5dad667d457726a1f50b66f03eaecffd0748e7707527ea744
+  ChinaMax-domain-China-ip:
+    name: ChinaMax-domain-China-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/ChinaMax-domain-China-ip.mrs
+    path: ./ruleset/ChinaMax-domain-China-ip.mrs
+    behavior: ipcidr
+    format: mrs
+    fingerprint: 892b7adf279afb0b1db8b22a52ab892374bb5b869bea7a8f0971f7cfe015cf5d
 inputs:
   providers:
     DeepSeek: 33b89bc091377ba7c7086601185eabf24fb83a3c273d4f87eb5b1c9b95e00e00
@@ -140,7 +140,6 @@ inputs:
     GoogleDrive: 6f83ad7099bfe2d961c30e56c0cd8d7025e0c16ae3c38cd519eed3c364783343
     Spotify: e74599390a87e5ed6da929f80be9c173cf3017e41b8f69362c2028d248875a79
     WhatsApp: fce89bfff5101fee701336bb28934c7af7c570d1594fd5244e6db1743f0bb254
-    tiktok: 71c372b476ff9b641bb619b74c1192dd1b831c374bcd8cd0ae8fa34374c9fff2
     netflix: cfb49b76fabc96887c7da7336ecea9066727c1489d25d677baa4f4e7a79a05f3
     disney: 5788df2a9935ecdbacc06c87c3f9c7cc4ec39fe3d61aea1f33be66d79e6b5a3a
     primevideo: 393c6113b32767d9d5f3b62b65d1bec3d9a8d10aee41b225652350b73db5b256
@@ -169,9 +168,6 @@ inputs:
   - RULE-SET,Lan-Direct-domain,DIRECT
   - RULE-SET,Lan-Direct-classical,DIRECT,no-resolve
   - RULE-SET,Lan-Direct-ip,DIRECT,no-resolve
-  - RULE-SET,ChinaMax-domain-China-domain,DIRECT
-  - RULE-SET,ChinaMax-domain-China-classical,DIRECT,no-resolve
-  - RULE-SET,ChinaMax-domain-China-ip,DIRECT,no-resolve
   - RULE-SET,Steam-Global-domain,🌍 国外流量
   - RULE-SET,Steam-Global-classical,🌍 国外流量,no-resolve
   - RULE-SET,Steam-Global-ip,🌍 国外流量,no-resolve
@@ -181,6 +177,9 @@ inputs:
   - RULE-SET,GoogleEarth-Global-domain,🌍 国外流量
   - RULE-SET,GoogleEarth-Global-classical,🌍 国外流量,no-resolve
   - RULE-SET,GoogleEarth-Global-ip,🌍 国外流量,no-resolve
+  - RULE-SET,ChinaMax-domain-China-domain,DIRECT
+  - RULE-SET,ChinaMax-domain-China-classical,DIRECT,no-resolve
+  - RULE-SET,ChinaMax-domain-China-ip,DIRECT,no-resolve
   - MATCH,🌍 国外流量
   sub_rules:
     AI-Routing:
@@ -189,4 +188,4 @@ inputs:
   geolite2_assets:
     GeoLite2-ASN-Blocks-IPv4.csv: c00d327f3f8b54c64bf66265e3461501a915edb87cc082497e85c096995a4454
     GeoLite2-ASN-Blocks-IPv6.csv: 09076ae7734fd1e5eb6864950af49a690e4d7edaa72023d8c3df3f82f21a0fb9
-generation: 3d2ce53fa51215aa1b55c8f02a76cbe32bb270f647797a061ac14082f865d126
+generation: 7f6f27ebb6fb97b259f2b168c66f286ca72b59c9c743a3132a19b72c3e116705
