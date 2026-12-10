@@ -22,6 +22,27 @@ providers:
     behavior: ipcidr
     format: mrs
     fingerprint: bcd98cfd38313b2442caa69f4e0f78d49ebb397790e4fbbe7692646b58d1447b
+  China-domain:
+    name: China-domain
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/China-domain.mrs
+    path: ./ruleset/China-domain.mrs
+    behavior: domain
+    format: mrs
+    fingerprint: 7740b474564f444b1f0679ca5a9d6802993e5f93499d5a7e5483aa40cee1804b
+  China-classical:
+    name: China-classical
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/China-classical.yaml
+    path: ./ruleset/China-classical.yaml
+    behavior: classical
+    format: yaml
+    fingerprint: a2e20675d1ed5a0a1aee1bd059fc8aab438884febfcc423b1b1d261c4e43fa10
+  China-ip:
+    name: China-ip
+    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/China-ip.mrs
+    path: ./ruleset/China-ip.mrs
+    behavior: ipcidr
+    format: mrs
+    fingerprint: 89f8d5f243c3c645b9a123c079de7ff6b8ba18d5eea227aada41a75f193dea00
   Global-First-domain:
     name: Global-First-domain
     url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/Global-First-domain.mrs
@@ -85,25 +106,4 @@ providers:
     behavior: ipcidr
     format: mrs
     fingerprint: af3ac897c33e77cbd324ee2e42271cc5628c1c7f6b4052c6135684d2532ab745
-  China-domain:
-    name: China-domain
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/domain/China-domain.mrs
-    path: ./ruleset/China-domain.mrs
-    behavior: domain
-    format: mrs
-    fingerprint: 7740b474564f444b1f0679ca5a9d6802993e5f93499d5a7e5483aa40cee1804b
-  China-classical:
-    name: China-classical
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/classical/China-classical.yaml
-    path: ./ruleset/China-classical.yaml
-    behavior: classical
-    format: yaml
-    fingerprint: a2e20675d1ed5a0a1aee1bd059fc8aab438884febfcc423b1b1d261c4e43fa10
-  China-ip:
-    name: China-ip
-    url: https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/ipcidr/China-ip.mrs
-    path: ./ruleset/China-ip.mrs
-    behavior: ipcidr
-    format: mrs
-    fingerprint: 89f8d5f243c3c645b9a123c079de7ff6b8ba18d5eea227aada41a75f193dea00
 generation: becfba6a3ffc01943eef2d97957c14830f4889ab3903bd5ea8cc17508f9f15fc

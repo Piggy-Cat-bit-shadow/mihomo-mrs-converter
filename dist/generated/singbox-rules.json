@@ -10,6 +10,13 @@
       },
       {
         "type": "remote",
+        "tag": "China",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/China.srs",
+        "update_interval": "2d"
+      },
+      {
+        "type": "remote",
         "tag": "Global-First",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Global-First.srs",
@@ -28,19 +35,19 @@
         "format": "binary",
         "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/Global.srs",
         "update_interval": "2d"
-      },
-      {
-        "type": "remote",
-        "tag": "China",
-        "format": "binary",
-        "url": "https://raw.githubusercontent.com/Piggy-Cat-bit-shadow/mihomo-mrs-converter/main/dist/singbox/China.srs",
-        "update_interval": "2d"
       }
     ],
     "rules": [
       {
         "rule_set": [
           "Direct"
+        ],
+        "action": "route",
+        "outbound": "direct"
+      },
+      {
+        "rule_set": [
+          "China"
         ],
         "action": "route",
         "outbound": "direct"
@@ -74,13 +81,6 @@
         ],
         "action": "route",
         "outbound": "🌍 国外流量"
-      },
-      {
-        "rule_set": [
-          "China"
-        ],
-        "action": "route",
-        "outbound": "direct"
       }
     ],
     "final": "🌍 国外流量"
