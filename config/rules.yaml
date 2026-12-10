@@ -371,7 +371,6 @@ rules:
 - RULE-SET,icloud,DIRECT
 - RULE-SET,SteamCN,DIRECT
 - RULE-SET,qcloud,DIRECT
-- RULE-SET,DouYin,DIRECT
 - RULE-SET,BiliBili,DIRECT
 - RULE-SET,BaiDuTieBa,DIRECT
 - RULE-SET,alibaba-domain,DIRECT
