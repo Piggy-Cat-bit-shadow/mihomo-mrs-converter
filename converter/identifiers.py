@@ -71,10 +71,14 @@ def windows_path_key(path: str) -> str:
         path = path[2:]
     if ":" in path:
         raise ValueError(f"NTFS alternate data streams are not allowed in provider paths: {path!r}")
-    normalized = ntpath.normpath(path.replace("/", "\\"))
+    path = re.sub(r"[\\/]+", "\\\\", path)
+    normalized = ntpath.normpath(path)
     trimmed = "\\".join(component.rstrip(" .") for component in normalized.split("\\"))
     ordinal_chars = []
     for char in trimmed:
+        if not (ord(char) < 0x80 or 0x00C0 <= ord(char) <= 0x024F):
+            ordinal_chars.append(char)
+            continue
         lowered = char.lower()
         ordinal_chars.append(lowered if len(lowered) == 1 else char)
     return drive + ntpath.normpath("".join(ordinal_chars))

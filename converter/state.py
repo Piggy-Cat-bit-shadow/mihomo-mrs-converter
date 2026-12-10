@@ -108,8 +108,11 @@ def refresh_complete_config(
     new_providers = final_config.get("rule-providers") or {}
     new_rules = final_config.get("rules") or []
     previous_inputs = previous.get("inputs") if isinstance(previous, dict) else None
-    if isinstance(previous_inputs, dict):
-        old_plain = set(_plain_rules(previous_inputs.get("rules")))
+    baseline = complete_config.get("managed-baseline")
+    if not isinstance(baseline, dict):
+        baseline = previous_inputs
+    if isinstance(baseline, dict):
+        old_plain = set(_plain_rules(baseline.get("rules")))
         new_plain = set(_plain_rules(new_rules))
         complete_plain = {_canonical_rule(rule) for rule in old_rules if isinstance(rule, str)}
         changed_plain = old_plain - new_plain
@@ -117,7 +120,7 @@ def refresh_complete_config(
             raise SystemExit(
                 "complete-config refresh cannot update managed plain rules/MATCH; rebuild the complete config"
             )
-        old_sub_rules = previous_inputs.get("sub_rules")
+        old_sub_rules = baseline.get("sub_rules")
         new_sub_rules = final_config.get("sub-rules") or {}
         if isinstance(old_sub_rules, dict) and isinstance(new_sub_rules, dict):
             complete_sub_rules = complete_config.get("sub-rules") or {}
@@ -129,29 +132,6 @@ def refresh_complete_config(
                     raise SystemExit(
                         f"complete-config refresh cannot update managed SUB-RULE {name!r}; rebuild the complete config"
                     )
-    def terminal_match(rules: Any) -> str | None:
-        if not isinstance(rules, list):
-            return None
-        found: str | None = None
-        for rule in rules:
-            policy = parse_match_policy(rule)
-            if policy is not None:
-                found = policy
-        return found
-
-    complete_match = terminal_match(old_rules)
-    generated_match = terminal_match(new_rules)
-    previous_rules = previous_inputs.get("rules") if isinstance(previous_inputs, dict) else None
-    state_match = terminal_match(previous_rules)
-    if (
-        state_match is not None
-        and generated_match is not None
-        and state_match != generated_match
-        and complete_match != generated_match
-    ):
-        raise SystemExit(
-            "complete-config MATCH is older than the managed state; rebuild the complete config"
-        )
 
     if not isinstance(old_providers, dict) or not isinstance(old_rules, list):
         raise SystemExit("complete config must contain rule-providers mapping and rules list")
@@ -284,6 +264,10 @@ def refresh_complete_config(
     missing = referenced - set(refreshed_providers)
     if missing:
         raise SystemExit(f"complete config contains missing RULE-SET provider(s): {sorted(missing)}")
+    refreshed["managed-baseline"] = {
+        "rules": new_rules,
+        "sub_rules": final_config.get("sub-rules") or {},
+    }
     return refreshed
 
 
