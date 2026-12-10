@@ -90,7 +90,7 @@ class LifecycleScenariosTest(unittest.TestCase):
                 "MATCH,DIRECT",
             ],
         }))
-        self.build(complete_config=complete)
+        self.build(complete_config=complete, bootstrap_managed=True)
         refreshed = yaml.safe_load(complete.read_text(encoding="utf-8"))
         self.assertIn("UserCustom", refreshed["rule-providers"])
         self.assertIn("Direct-domain", refreshed["rule-providers"])
@@ -214,7 +214,7 @@ class LifecycleScenariosTest(unittest.TestCase):
 
         with patch("converter.pipeline.write_yaml_atomic", side_effect=selective_fail_write):
             with self.assertRaisesRegex(RuntimeError, "simulated complete write failure in build 2"):
-                self.build(complete_config=complete)
+                self.build(complete_config=complete, bootstrap_managed=True)
         self.assertTrue(self.dist.exists())
         self.assertEqual((self.dist / ".generation").read_text(encoding="utf-8"), generation)
         self.assertEqual(state_file.read_bytes(), state)

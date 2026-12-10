@@ -199,7 +199,7 @@ def build(config: BuildConfig) -> dict[str, Any]:
                     complete = _load_yaml(config.complete_config)
                     if previous is None and config.bootstrap_managed:
                         previous = bootstrap_managed_manifest(complete, final, config.base_url)
-                    refreshed_complete = refresh_complete_config(complete, final, previous, config.base_url)
+                    refreshed_complete = refresh_complete_config(complete, final, previous, config.base_url, config.bootstrap_managed)
                     if previous is None and not config.bootstrap_managed:
                         raise SystemExit("complete config has no managed state; rerun with --bootstrap-managed after verifying ownership")
             else:

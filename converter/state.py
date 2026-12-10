@@ -96,6 +96,7 @@ def _plain_rules(rules: Any) -> tuple[str, ...]:
 
 def refresh_complete_config(
     complete_config: dict[str, Any], final_config: dict[str, Any], previous: dict[str, Any] | None, base_url: str,
+    allow_state_baseline: bool = False,
 ) -> dict[str, Any]:
     """Synchronize converter-owned providers and their contiguous RULE-SET block.
 
