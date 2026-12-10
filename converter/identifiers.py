@@ -64,11 +64,19 @@ def windows_path_key(path: str) -> str:
     case-sensitive filesystem.  Windows ignores separators, case, repeated
     separators, "." components, and trailing dots or spaces in each component.
     """
-    drive = ""
-    match = re.match(r"^([A-Za-z]):[\\/]", path)
+    prefix = ""
+    match = re.match(r"^([A-Za-z]):(?=[\\/])", path)
     if match:
-        drive = match.group(1).lower() + ":"
+        prefix = "drive:" + match.group(1).lower()
         path = path[2:]
+    elif path.startswith(("\\\\", "//")):
+        prefix = "unc"
+        path = path[2:]
+    elif path.startswith(("\\", "/")):
+        prefix = "root"
+        path = path[1:]
+    else:
+        prefix = "relative"
     if ":" in path:
         raise ValueError(f"NTFS alternate data streams are not allowed in provider paths: {path!r}")
     path = re.sub(r"[\\/]+", "\\\\", path)
@@ -76,12 +84,12 @@ def windows_path_key(path: str) -> str:
     trimmed = "\\".join(component.rstrip(" .") for component in normalized.split("\\"))
     ordinal_chars = []
     for char in trimmed:
-        if not (ord(char) < 0x80 or 0x00C0 <= ord(char) <= 0x024F):
+        if char in {"\u212a", "\u0130"}:
             ordinal_chars.append(char)
             continue
         lowered = char.lower()
         ordinal_chars.append(lowered if len(lowered) == 1 else char)
-    return drive + ntpath.normpath("".join(ordinal_chars))
+    return prefix + "|" + ntpath.normpath("".join(ordinal_chars))
 
 
 def ensure_path_within(target: Path, expected_root: Path, context: str = "output path") -> Path:

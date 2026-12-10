@@ -125,7 +125,8 @@ def refresh_complete_config(
         if isinstance(old_sub_rules, dict) and isinstance(new_sub_rules, dict):
             complete_sub_rules = complete_config.get("sub-rules") or {}
             for name, old_definition in old_sub_rules.items():
-                if old_definition == new_sub_rules.get(name):
+                new_definition = new_sub_rules.get(name, [])
+                if isinstance(old_definition, list) and isinstance(new_definition, list) and tuple(_canonical_rule(item) for item in old_definition) == tuple(_canonical_rule(item) for item in new_definition):
                     continue
                 current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
                 if isinstance(current, list) and isinstance(old_definition, list) and tuple(_canonical_rule(item) for item in current) == tuple(_canonical_rule(item) for item in old_definition):
