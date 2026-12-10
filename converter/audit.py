@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from .artifacts import generated_artifact_path
-from .rules import is_target_ip_kind, iter_all_rules, parse_match_policy, parse_rule, rule_policy
+from .rules import is_target_ip_kind, iter_all_rules, parse_match_policy, parse_rule, parse_ruleset_reference, rule_policy
 from .validate import validate_final_config
 from .yamlio import dump_yaml, load_yaml_unique
 
@@ -19,6 +19,17 @@ def validate_mihomo(binary: str, config: dict) -> None:
         if match_policy is not None:
             policies.add(match_policy)
             continue
+        try:
+            reference = parse_ruleset_reference(value)
+        except SystemExit:
+            reference = None
+        if reference is None:
+            parsed = parse_rule(value)
+            if parsed.kind in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "IP-CIDR", "IP-CIDR6", "NETWORK"} and len(parsed.parts) >= 3:
+                plain_policy = parsed.parts[2] if parsed.kind in {"IP-CIDR", "IP-CIDR6", "NETWORK"} else parsed.parts[-1]
+                if plain_policy and plain_policy.lower() != "no-resolve":
+                    policies.add(plain_policy)
+                continue
         policy = rule_policy(value)
         if policy and policy.lower() != "no-resolve":
             policies.add(policy.strip("()"))

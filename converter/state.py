@@ -167,6 +167,11 @@ def refresh_complete_config(
         if name not in managed_old_names and name not in new_providers
     }
     refreshed_providers.update(new_providers)
+    folded_providers: set[str] = set()
+    for name in refreshed_providers:
+        if name.casefold() in folded_providers:
+            raise SystemExit(f"complete-config provider names collide case-insensitively: {name!r}")
+        folded_providers.add(name.casefold())
     refreshed = dict(complete_config)
     refreshed["rule-providers"] = refreshed_providers
     refreshed["rules"] = [
@@ -175,18 +180,19 @@ def refresh_complete_config(
 
     old_sub_rules = complete_config.get("sub-rules") or {}
     final_sub_rules = final_config.get("sub-rules") or {}
+    sub_rule_names: set[str] = set()
     for rule in new_rulesets:
-        upper = rule.upper()
-        marker = "SUB-RULE,"
-        position = upper.find(marker)
-        while position >= 0:
-            rest = rule[position + len(marker):].lstrip("(")
-            name = rest.split(")", 1)[0].split(",", 1)[0].strip()
-            if not name or name not in old_sub_rules:
-                raise SystemExit(f"refreshed rules reference missing SUB-RULE: {name!r}")
-            if old_sub_rules[name] != final_sub_rules.get(name):
-                raise SystemExit(f"complete-config SUB-RULE definition differs from generated rules: {name!r}")
-            position = upper.find(marker, position + len(marker))
+        try:
+            reference = parse_ruleset_reference(rule)
+        except SystemExit:
+            reference = None
+        if reference is not None and reference.wrapper_kind == "SUB-RULE":
+            sub_rule_names.add(reference.policy)
+    for name in sub_rule_names:
+        if name not in old_sub_rules:
+            raise SystemExit(f"refreshed rules reference missing SUB-RULE: {name!r}")
+        if old_sub_rules[name] != final_sub_rules.get(name):
+            raise SystemExit(f"complete-config SUB-RULE definition differs from generated rules: {name!r}")
 
     referenced = {name for rule in iter_all_rules(refreshed) for name in find_ruleset_refs(rule)}
     missing = referenced - set(refreshed_providers)

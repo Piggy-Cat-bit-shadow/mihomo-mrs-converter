@@ -200,8 +200,8 @@ def parse_segments(
                 raise SystemExit(
                     f"{_prefix(source, index)}: plain rule kind {kind!r} is not supported across clients"
                 )
-            if len(parts) >= 2:
-                _validate_plain_text(parts[-1], f"{_prefix(source, index)} policy")
+            for field_index, field in enumerate(parts[1:], start=2):
+                _validate_plain_text(field, f"{_prefix(source, index)} field {field_index}")
             if kind in {"DOMAIN", "DOMAIN-SUFFIX"}:
                 if len(parts) != 3 or not parts[1] or not parts[2]:
                     raise SystemExit(f"{_prefix(source, index)}: {kind} needs exactly value and policy: {item!r}")
@@ -214,13 +214,21 @@ def parse_segments(
                 modifiers = [part.lower() for part in parts[3:]]
                 if len(parts) < 3 or not parts[1] or not parts[2] or any(modifier != "no-resolve" for modifier in modifiers):
                     raise SystemExit(f"{_prefix(source, index)}: unsupported {kind} rule: {item!r}")
+                cidr = parts[1]
+                if cidr.count("/") != 1 or "%" in cidr:
+                    raise SystemExit(f"{_prefix(source, index)}: {kind} requires address/prefix: {item!r}")
+                address, prefix = cidr.split("/", 1)
+                if not prefix.isdigit():
+                    raise SystemExit(f"{_prefix(source, index)}: {kind} requires a numeric prefix: {item!r}")
                 try:
-                    network = ipaddress.ip_network(parts[1], strict=False)
+                    network = ipaddress.ip_network(cidr, strict=False)
                 except ValueError as exc:
                     raise SystemExit(f"{_prefix(source, index)}: invalid CIDR in {kind}: {item!r}") from exc
                 expected_version = 4 if kind == "IP-CIDR" else 6
                 if network.version != expected_version:
                     raise SystemExit(f"{_prefix(source, index)}: {kind} requires an IPv{expected_version} CIDR: {item!r}")
+                if parts[2].strip().lower() in {"src", "no-resolve"}:
+                    raise SystemExit(f"{_prefix(source, index)}: {kind} policy conflicts with a modifier: {item!r}")
             elif kind == "NETWORK":
                 if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"} or not parts[2]:
                     raise SystemExit(f"{_prefix(source, index)}: unsupported NETWORK rule: {item!r}")
@@ -311,6 +319,8 @@ def validate_sub_rules(sub_rules: Mapping[str, Sequence[str]]) -> None:
                 continue
             parts = split_top_level_commas(member)
             kind = parts[0].strip().upper() if parts else ""
+            for field_index, field in enumerate(parts[1:], start=2):
+                _validate_plain_text(field, f"sub-rules[{name!r}][{index}] field {field_index}")
             if kind == "NETWORK":
                 if len(parts) != 3 or parts[1].upper() not in {"TCP", "UDP"} or not parts[2]:
                     raise ValueError(f"sub-rules[{name!r}][{index}]: unsupported NETWORK rule: {member!r}")

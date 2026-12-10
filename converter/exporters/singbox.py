@@ -134,12 +134,16 @@ CLASSICAL_KINDS = frozenset({
     "PROCESS-PATH-REGEX", "DST-PORT", "SRC-PORT", "IP-ASN", "SRC-IP-ASN",
 })
 
-def _default_asn_resolver(asns: set[str]) -> dict[str, list[str]]:
+def _default_asn_resolver(asns: set[str], offline: bool | None = None) -> dict[str, list[str]]:
     """Resolve ASN to CIDRs only for this exporter; never mutates main IR."""
+    if offline is None:
+        offline = os.environ.get("CONVERTER_OFFLINE") == "1"
     context = ssl_context()
     timing = current_timing()
     result: dict[str, list[str]] = {asn: [] for asn in asns}
     def download(url: str) -> bytes:
+        if offline:
+            raise SingBoxExportError(f"GeoLite2 asset is missing for offline replay: {url}")
         data = bytearray()
         for attempt in range(4):
             headers = {"User-Agent": "mihomo-mrs-converter"}
@@ -222,9 +226,13 @@ def _default_asn_resolver(asns: set[str]) -> dict[str, list[str]]:
             if valid:
                 raw = candidate
                 cache_hits += 1
+            elif offline:
+                raise SingBoxExportError(f"GeoLite2 asset checksum mismatch for offline replay: {asset['name']}")
             else:
                 cache_path.unlink()
         if raw is None:
+            if offline:
+                raise SingBoxExportError(f"GeoLite2 asset is missing for offline replay: {asset['name']}")
             with timed(f"Sing-box ASN asset read/download {asset['name']}"):
                 raw = download(asset["url"])
             downloads += 1
@@ -567,6 +575,7 @@ def export_singbox(
     sing_box: str | None,
     asn_resolver: Callable[[set[str]], dict[str, list[str]]] | None = None,
     policy_map: dict[str, str] | None = None,
+    offline: bool = False,
 ) -> dict[str, Any]:
     if not sing_box:
         raise SingBoxExportError("sing-box binary not found; install Sing-box and retry")
@@ -585,7 +594,7 @@ def export_singbox(
         timing.notes["ASN resolver calls"] = "1" if required_asns else "0"
     asn_map: dict[str, list[str]] = {}
     if required_asns:
-        resolver = asn_resolver or _default_asn_resolver
+        resolver = asn_resolver or (lambda values: _default_asn_resolver(values, offline=offline))
         with timed("Sing-box ASN cache/index lookup"):
             asn_map = resolver(required_asns)
         missing_asns = sorted(asn for asn in required_asns if not asn_map.get(asn))

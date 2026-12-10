@@ -170,6 +170,8 @@ def rewrite_ruleset_expressions(text: str, rewrite: RuleSetRewrite) -> str:
     traversal used by reference collection, provider renaming and no-resolve
     normalization, so all three agree on what counts as a RULE-SET expression.
     """
+    if parse_match_policy(text) is not None:
+        return text
     inner, wrapped = strip_balanced_outer_parentheses(text)
     direct = ruleset_parts(text)
     if direct is not None:
@@ -327,6 +329,9 @@ def wrap_ruleset_rule(rule: str, signature: tuple[str, str]) -> str:
 
 
 def parse_rule(raw: str) -> RuleLine:
+    matched = parse_match_policy(raw)
+    if matched is not None:
+        return RuleLine(raw=raw, kind="MATCH", parts=("MATCH", matched))
     parts = tuple(split_top_level_commas(raw))
     kind = parts[0].upper() if parts else ""
     return RuleLine(raw=raw, kind=kind, parts=parts)

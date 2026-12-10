@@ -158,7 +158,14 @@ inputs:
     ChinaMax-ip: 45ad9506f446cf67cdc51800b19fc84d0105ae1f209768e63c4af0128edefc50
     Steam: 5b5096fafff8bc3c77560590d095ebfccefe708d47ea04fc36d1b052a7e4dd5f
     SteamCN: 9001a292467843777e7b97b7a78224da8a259f5e6fcb5d36e4413c28296875e4
+  dns_groups:
+    China:
+    - china
+    - direct
+    Global:
+    - ai
+    - global
   geolite2_assets:
     GeoLite2-ASN-Blocks-IPv4.csv: c00d327f3f8b54c64bf66265e3461501a915edb87cc082497e85c096995a4454
     GeoLite2-ASN-Blocks-IPv6.csv: 09076ae7734fd1e5eb6864950af49a690e4d7edaa72023d8c3df3f82f21a0fb9
-generation: 902686346e3f013b6f62e23baca8e6cb1ceaccacea483e755a0545f3935ee40f
+generation: 23871e1c5270f26dfe9c9a7d801832e5207c5b330eb151775498ddbf1d2d5fb8

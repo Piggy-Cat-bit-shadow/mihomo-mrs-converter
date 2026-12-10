@@ -16,6 +16,7 @@ from .export_config import ExportProfile, load_export_profile
 from .rules import (
     find_ruleset_refs,
     iter_all_rules,
+    parse_match_policy,
     parse_ruleset_reference,
     simple_ruleset_wrapper,
 )
@@ -42,6 +43,8 @@ def _check_blocks(plan: SegmentPlan, sub_rules: dict[str, Any]) -> None:
     if not isinstance(rules[-1], str) or not rules[-1].strip().upper().startswith("MATCH,"):
         raise PreflightError("MATCH rule must be the final rule in rules")
     for index, raw in enumerate(rules):
+        if parse_match_policy(raw) is not None:
+            continue
         if simple_ruleset_wrapper(raw) is None:
             continue
         try:
