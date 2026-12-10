@@ -1,7 +1,7 @@
 import itertools
 import unittest
 
-from converter.model import ProviderMetadata
+from converter.model import PlannedBlock, ProviderMetadata
 from converter.payload import dedup_domains, dedup_networks, parse_domain_payload, parse_ipcidr_payload
 from converter.rules import parse_ruleset_reference, rewrite_rules
 from tests.support import infer_blocks as plan_blocks
@@ -91,6 +91,25 @@ class OptimizeTest(unittest.TestCase):
         self.assertEqual(config["mixed-port"], 7890)
         self.assertEqual(config["proxies"], [{"name": "p"}])
         self.assertEqual(list(config)[0], "mixed-port")
+
+
+    def test_artifact_names_are_reserved_case_insensitively(self):
+        semantic = semantic_config(
+            providers=[
+                normalized("a-domain", "a-domain", "domain", ["a.example"], metadata=ProviderMetadata(proxy="one")),
+                normalized("b-domain", "b-domain", "domain", ["b.example"], metadata=ProviderMetadata(proxy="two")),
+                normalized("c-domain", "c-domain", "domain", ["c.example"]),
+            ],
+            rules=["RULE-SET,a-domain,Proxy", "RULE-SET,b-domain,Proxy", "RULE-SET,c-domain,Proxy"],
+            blocks=[
+                PlannedBlock(0, 2, ("RULE-SET", "Proxy"), ("", ""), ("a-domain", "b-domain"), "First", "First", "global"),
+                PlannedBlock(2, 3, ("RULE-SET", "Proxy"), ("", ""), ("c-domain",), "A", "A", "global"),
+            ],
+        )
+        final = optimize_config(semantic)
+        folded = [provider.name.casefold() for provider in final.providers]
+        self.assertEqual(len(folded), len(set(folded)))
+        self.assertIn("A-domain-part-02", {provider.name for provider in final.providers})
 
 
 class RewriteRulesTest(unittest.TestCase):

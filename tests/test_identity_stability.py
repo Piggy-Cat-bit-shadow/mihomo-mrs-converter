@@ -93,12 +93,12 @@ class IdentityStabilityTest(unittest.TestCase):
 
     def test_derived_name_follows_the_first_rule_set(self):
         first = parse_segments(
-            [{"segment": {"role": "global", "rules": ["RULE-SET,B,Proxy", "RULE-SET,A,Proxy"]}}],
+            [{"segment": {"role": "global", "rules": ["RULE-SET,B,Proxy", "RULE-SET,A,Proxy"]}}, "MATCH,DIRECT"],
             {"A", "B"},
             source="test",
         )
         second = parse_segments(
-            [{"segment": {"role": "global", "rules": ["RULE-SET,A,Proxy", "RULE-SET,B,Proxy"]}}],
+            [{"segment": {"role": "global", "rules": ["RULE-SET,A,Proxy", "RULE-SET,B,Proxy"]}}, "MATCH,DIRECT"],
             {"A", "B"},
             source="test",
         )

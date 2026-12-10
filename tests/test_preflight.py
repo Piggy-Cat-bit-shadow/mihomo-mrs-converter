@@ -118,7 +118,7 @@ class PreflightTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rules = [block(["RULE-SET,Lan,DIRECT"], "direct")]
             input_path, export_path = self.make_config(Path(tmp), rules=rules)
-            with self.assertRaisesRegex(PreflightError, "MATCH rule must be the final rule"):
+            with self.assertRaisesRegex(PreflightError, "no terminal MATCH"):
                 run_preflight(input_path, export_path)
 
     def test_undefined_sub_rule_fails_fast(self):

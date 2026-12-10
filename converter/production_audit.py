@@ -22,12 +22,7 @@ from .spec import validate_input_schema
 from .state import read_managed_manifest
 from .yamlio import load_yaml_unique
 
-ROUTE_FILES = (
-    "generated/mihomo-rules.yaml",
-    "generated/egern-rules.yaml",
-    "generated/loon-rules.conf",
-    "generated/singbox-rules.json",
-)
+FILES = ("generated/mihomo-rules.yaml", "generated/egern-rules.yaml", "generated/loon-rules.conf", "generated/singbox-rules.json")
 
 
 def artifact_segment(name: str) -> str:
@@ -127,15 +122,29 @@ def audit_production(
             provider_cache,
             rebuilt,
         )
-        for relative in ROUTE_FILES:
-            published = root / relative
-            expected = rebuilt / relative
-            if not published.exists() or not expected.exists():
-                raise ValueError(f"production route artifact is missing: {relative}")
-            if published.read_bytes() != expected.read_bytes():
-                raise ValueError(
-                    f"production route artifact does not match a rebuild from source: {relative}"
-                )
+        published = {
+            path.relative_to(root).as_posix(): path.read_bytes()
+            for path in root.rglob("*")
+            if path.is_file()
+        }
+        expected = {
+            path.relative_to(rebuilt).as_posix(): path.read_bytes()
+            for path in rebuilt.rglob("*")
+            if path.is_file()
+        }
+        missing = sorted(set(expected) - set(published))
+        extra = sorted(set(published) - set(expected))
+        if missing:
+            raise ValueError(f"production artifacts missing from the published dist: {missing}")
+        if extra:
+            raise ValueError(f"production dist contains artifacts not produced by the build: {extra}")
+        changed = sorted(key for key in expected if published[key] != expected[key])
+        if changed:
+            raise ValueError(f"production artifacts do not match a rebuild from source: {changed}")
+        published_state = (root.parent / ".state" / "managed-state.yaml").read_bytes()
+        expected_state = (rebuilt.parent / ".state" / "managed-state.yaml").read_bytes()
+        if published_state != expected_state:
+            raise ValueError("production state manifest does not match a rebuild from source")
 
     expected_dns = {f"{group}-domain.srs" for group in profile.dns_groups}
     if {path.name for path in (root / "dns/singbox").glob("*.srs")} != expected_dns:

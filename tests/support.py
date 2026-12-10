@@ -151,9 +151,11 @@ def semantic_config(
 
 
 def optimize(semantic: SemanticConfig, mapping: Mapping[str, str] | None = None):
-    """Test helper: fill blocks for the semantic input, then optimize."""
+    """Test helper: fill blocks when the fixture did not declare them."""
     from dataclasses import replace
     sources = {provider.name: provider.source for provider in semantic.providers}
+    if semantic.blocks and mapping is None:
+        return optimize_config(semantic)
     return optimize_config(replace(semantic, blocks=infer_blocks(semantic.rules, sources, mapping)))
 
 

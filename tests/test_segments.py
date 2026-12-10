@@ -8,6 +8,7 @@ from converter.segments import (
     parse_segments,
     plan_config,
     validate_reject_routing,
+    validate_sub_rules,
 )
 
 PROVIDERS = {"A", "B", "C"}
@@ -31,7 +32,7 @@ class ParseSegmentsTest(unittest.TestCase):
         self.assertEqual(plan.rules[-1], "MATCH,DIRECT")
 
     def test_explicit_name_overrides_the_derived_one(self):
-        plan = self.parse([seg(["RULE-SET,A,Proxy"], name="Big-Set")])
+        plan = self.parse([seg(["RULE-SET,A,Proxy"], name="Big-Set"), "MATCH,DIRECT"])
         self.assertEqual(plan.blocks[0].name, "Big-Set")
 
     def test_role_is_required(self):
@@ -74,10 +75,10 @@ class ParseSegmentsTest(unittest.TestCase):
 
     def test_reject_mode_is_required_and_validated(self):
         with self.assertRaisesRegex(SystemExit, "requires reject-mode"):
-            self.parse([seg(["RULE-SET,A,REJECT"], role="reject")])
+            self.parse([seg(["RULE-SET,A,REJECT"], role="reject"), "MATCH,DIRECT"])
         with self.assertRaisesRegex(SystemExit, "requires reject-mode"):
-            self.parse([seg(["RULE-SET,A,REJECT"], role="reject", **{"reject-mode": "drop!"})])
-        plan = self.parse([seg(["RULE-SET,A,REJECT-DROP"], role="reject", **{"reject-mode": "drop"})])
+            self.parse([seg(["RULE-SET,A,REJECT"], role="reject", **{"reject-mode": "drop!"}), "MATCH,DIRECT"])
+        plan = self.parse([seg(["RULE-SET,A,REJECT-DROP"], role="reject", **{"reject-mode": "drop"}), "MATCH,DIRECT"])
         self.assertEqual(expected_reject_policy(plan.blocks[0]), "REJECT-DROP")
 
     def test_reject_mode_on_non_reject_segment_is_ignored_with_a_warning(self):
@@ -86,12 +87,12 @@ class ParseSegmentsTest(unittest.TestCase):
 
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
-            plan = self.parse([seg(["RULE-SET,A,DIRECT"], role="direct", **{"reject-mode": "drop"})])
+            plan = self.parse([seg(["RULE-SET,A,DIRECT"], role="direct", **{"reject-mode": "drop"}), "MATCH,DIRECT"])
         self.assertIsNone(plan.blocks[0].reject_mode)
         self.assertIn("only used by reject segments", stderr.getvalue())
 
     def test_reject_routing_must_match_the_declared_mode(self):
-        plan = self.parse([seg(["RULE-SET,A,REJECT"], role="reject", **{"reject-mode": "drop"})])
+        plan = self.parse([seg(["RULE-SET,A,REJECT"], role="reject", **{"reject-mode": "drop"}), "MATCH,DIRECT"])
         with self.assertRaisesRegex(ValueError, "expected REJECT-DROP"):
             validate_reject_routing(plan.blocks, {})
 
@@ -105,6 +106,17 @@ class ParseSegmentsTest(unittest.TestCase):
     def test_block_must_not_be_empty(self):
         with self.assertRaisesRegex(SystemExit, "non-empty list"):
             self.parse([{"segment": {"role": "global", "rules": []}}])
+
+    def test_early_match_is_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "MATCH rule must be the final rule"):
+            self.parse([seg(["RULE-SET,A,Proxy"]), "MATCH,DIRECT", "DOMAIN,late.example,DIRECT"])
+
+    def test_non_ruleset_sub_rule_syntax_is_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "must be declared inside a segment block"):
+            self.parse([seg(["RULE-SET,A,Proxy"]), "SUB-RULE,(DOMAIN,plain.example),Missing", "MATCH,DIRECT"])
+
+    def test_whitespace_around_match_is_normalized(self):
+        validate_sub_rules({"AI-Routing": ["NETWORK,UDP,REJECT", "MATCH ,DIRECT"]})
 
     def test_repository_config_declares_the_expected_blocks(self):
         root = Path(__file__).resolve().parents[1]

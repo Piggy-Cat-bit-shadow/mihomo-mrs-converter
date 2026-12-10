@@ -62,18 +62,19 @@ def optimize_config(semantic: SemanticConfig) -> OptimizedConfig:
     external_refs = _external_references(semantic) & set(providers)
 
     final: list[Provider] = []
-    assigned: set[str] = set(external_refs)
+    assigned: set[str] = {name.casefold() for name in external_refs}
+    emitted: set[str] = set()
     rename_map: dict[str, list[str]] = {}
     rewritten_rules: list[Any] = []
 
     def reserve(base: str) -> str:
-        if base in assigned:
-            part = 2
-            while f"{base}-part-{part:02d}" in assigned:
-                part += 1
-            base = f"{base}-part-{part:02d}"
-        assigned.add(base)
-        return base
+        candidate = base
+        part = 2
+        while candidate.casefold() in assigned:
+            candidate = f"{base}-part-{part:02d}"
+            part += 1
+        assigned.add(candidate.casefold())
+        return candidate
 
     def emit(provider: Provider, sources: Sequence[str], base: str, policy: str, modifiers: Sequence[str], wrapper: tuple[str, str]) -> None:
         name = reserve(base)
@@ -137,10 +138,16 @@ def optimize_config(semantic: SemanticConfig) -> OptimizedConfig:
                 f"the identity of a segment containing other providers; per-segment exports cannot "
                 f"represent both"
             )
+        folded = name.casefold()
+        if folded in emitted:
+            raise ValueError(f"case-insensitive artifact name collision: {name!r}")
+        emitted.add(folded)
         final.append(Provider(name, name, provider.behavior, provider.payload, provider.metadata))
-        assigned.add(name)
         rename_map[name] = [name]
 
+    folded_names = [provider.name.casefold() for provider in final]
+    if len(folded_names) != len(set(folded_names)):
+        raise ValueError(f"case-insensitive artifact name collision: {[provider.name for provider in final]}")
     final_behaviors = {provider.name: provider.behavior.value for provider in final}
     rewritten_sub_rules = {
         name: tuple(rewrite_rules(list(members), rename_map, final_behaviors))

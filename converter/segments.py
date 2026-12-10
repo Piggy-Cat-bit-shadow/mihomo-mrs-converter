@@ -169,9 +169,11 @@ def parse_segments(
     names: dict[str, int] = {}
     for index, item in enumerate(value):
         if isinstance(item, str):
-            if find_ruleset_refs(item):
+            parts = split_top_level_commas(item)
+            kind = parts[0].strip().upper() if parts else ""
+            if find_ruleset_refs(item) or kind in {"RULE-SET", "SUB-RULE"}:
                 raise SystemExit(
-                    f"{_prefix(source, index)}: RULE-SET references must be declared inside a segment block"
+                    f"{_prefix(source, index)}: RULE-SET/SUB-RULE rules must be declared inside a segment block"
                 )
             items.append(item)
             flat.append(item)
@@ -224,6 +226,15 @@ def parse_segments(
         )
         segments.append(block)
         items.append(block)
+    matches = [
+        position
+        for position, raw in enumerate(flat)
+        if split_top_level_commas(raw)[0].strip().upper() == "MATCH"
+    ]
+    if not matches:
+        raise SystemExit(f"{source}: rules has no terminal MATCH rule")
+    if matches != [len(flat) - 1]:
+        raise SystemExit(f"{source}: MATCH rule must be the final rule in rules")
     return SegmentPlan(tuple(items), tuple(flat), tuple(blocks), tuple(segments))
 
 
@@ -237,8 +248,10 @@ def validate_sub_rules(sub_rules: Mapping[str, Sequence[str]]) -> None:
             if not isinstance(member, str):
                 raise ValueError(f"sub-rules[{name!r}][{index}] must be a string")
             parts = split_top_level_commas(member)
-            kind = parts[0].upper() if parts else ""
+            kind = parts[0].strip().upper() if parts else ""
             if kind == "MATCH":
+                if parts[0] != "MATCH":
+                    raise ValueError(f"sub-rules[{name!r}][{index}]: unsupported MATCH formatting: {member!r}")
                 if index != len(members) - 1:
                     raise ValueError(f"sub-rules[{name!r}][{index}]: MATCH must be terminal")
                 terminal = True
@@ -311,11 +324,11 @@ def validate_reject_routing(
         wrapper, policy = block.routing
         if wrapper.upper() == "SUB-RULE":
             members = sub_rules.get(policy, [])
-            terminal = [
-                member.split(",", 1)[1].strip()
-                for member in members
-                if isinstance(member, str) and member.strip().upper().startswith("MATCH,")
-            ]
+            terminal = []
+            for member in members:
+                parts = split_top_level_commas(member) if isinstance(member, str) else []
+                if len(parts) >= 2 and parts[0].strip().upper() == "MATCH":
+                    terminal.append(parts[1].strip())
             if terminal and terminal[-1] != expected:
                 raise ValueError(
                     f"reject segment {block.name!r} routes through sub-rule {policy!r} with "

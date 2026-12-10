@@ -103,7 +103,7 @@ class ProductionAuditTest(unittest.TestCase):
         source = yaml.safe_load(self.input.read_text(encoding="utf-8"))
         source["rules"][0], source["rules"][1] = source["rules"][1], source["rules"][0]
         self.input.write_text(yaml.safe_dump(source, allow_unicode=True), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "does not match a rebuild"):
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
             self.audit()
 
     def test_mutated_mihomo_route_fails(self):
@@ -113,7 +113,7 @@ class ProductionAuditTest(unittest.TestCase):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         data["rules"].pop(0)
         path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "does not match a rebuild"):
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
             self.audit()
 
     def test_mutated_egern_route_fails(self):
@@ -123,7 +123,7 @@ class ProductionAuditTest(unittest.TestCase):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         data["rules"].reverse()
         path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "does not match a rebuild"):
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
             self.audit()
 
     def test_disabled_loon_remote_fails(self):
@@ -132,7 +132,7 @@ class ProductionAuditTest(unittest.TestCase):
         path = self.dist / "generated/loon-rules.conf"
         text = path.read_text(encoding="utf-8").replace("enabled=true", "enabled=false", 1)
         path.write_text(text, encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "does not match a rebuild"):
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
             self.audit()
 
     def test_mutated_singbox_route_fails(self):
@@ -142,8 +142,42 @@ class ProductionAuditTest(unittest.TestCase):
         data = json.loads(path.read_text(encoding="utf-8"))
         data["route"]["rules"].reverse()
         path.write_text(json.dumps(data), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "does not match a rebuild"):
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
             self.audit()
+
+    def test_overwritten_conditional_lsr_fails(self):
+        self.write()
+        self.build()
+        base = (self.dist / "loon/Lan-Direct.lsr").read_bytes()
+        udp_file = next((self.dist / "loon").glob("*-udp.lsr"))
+        udp_file.write_bytes(base)
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
+            self.audit()
+
+    def test_tampered_payload_fails(self):
+        self.write()
+        self.build()
+        target = self.dist / "domain/Lan-Direct-domain.mrs"
+        target.write_bytes(target.read_bytes() + b"tamper")
+        with self.assertRaisesRegex(ValueError, "match a rebuild"):
+            self.audit()
+
+    def test_metadata_split_is_supported(self):
+        self.input.write_text(yaml.safe_dump({
+            "rule-providers": {
+                "x": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/x", "proxy": "one"},
+                "y": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/y", "proxy": "two"},
+            },
+            "rules": [
+                block(["RULE-SET,x,DIRECT", "RULE-SET,y,DIRECT"], "direct"),
+                "MATCH,DIRECT",
+            ],
+        }), encoding="utf-8")
+        self.export.write_text(yaml.safe_dump({
+            "dns": {"groups": {"China": {"roles": ["direct"]}}},
+        }), encoding="utf-8")
+        self.build()
+        self.audit()
 
     def test_name_null_is_rejected_by_all_entries(self):
         self.write(name_null=True)
