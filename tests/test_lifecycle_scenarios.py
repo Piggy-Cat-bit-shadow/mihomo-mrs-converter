@@ -107,6 +107,10 @@ class LifecycleScenariosTest(unittest.TestCase):
             "DOMAIN,user-last.com,Proxy",
             "MATCH,Proxy",
         ])
+        self.build(complete_config=complete)
+        rerun = yaml.safe_load(complete.read_text(encoding="utf-8"))
+        self.assertEqual(rerun["rules"], refreshed["rules"])
+        self.assertEqual(rerun["managed-baseline"], refreshed["managed-baseline"])
 
     def test_scenario_b_atomic_publish_rollback_on_export_failure(self):
         self.input.write_text(yaml.safe_dump({

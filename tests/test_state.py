@@ -73,6 +73,44 @@ class StateTest(unittest.TestCase):
                 previous, self.BASE_URL,
             )
 
+    def test_refresh_adoption_rejects_empty_baseline_with_legacy_plain_rules(self):
+        provider = self._provider("A")
+        complete = {
+            "rule-providers": {"A": provider},
+            "rules": ["DOMAIN,old.example,DIRECT", "RULE-SET,A,DIRECT", "MATCH,DIRECT"],
+        }
+        final = {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]}
+        with self.assertRaisesRegex(SystemExit, "baseline is empty"):
+            refresh_complete_config(complete, final, None, self.BASE_URL)
+
+    def test_refresh_rejects_baseline_only_sub_rule(self):
+        provider = self._provider("A")
+        baseline = {"version": 1, "rules": [], "sub_rules": {"Ghost": []}}
+        complete = {
+            "managed-baseline": baseline,
+            "rule-providers": {"A": provider},
+            "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"],
+        }
+        final = {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]}
+        with self.assertRaisesRegex(SystemExit, "SUB-RULE set changed"):
+            refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
+
+    def test_refresh_rejects_new_unreferenced_generated_sub_rule(self):
+        provider = self._provider("A")
+        baseline = {"version": 1, "rules": [], "sub_rules": {}}
+        complete = {
+            "managed-baseline": baseline,
+            "rule-providers": {"A": provider},
+            "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"],
+        }
+        final = {
+            "rule-providers": {"A": provider},
+            "sub-rules": {"New": ["MATCH,DIRECT"]},
+            "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"],
+        }
+        with self.assertRaisesRegex(SystemExit, "SUB-RULE set changed"):
+            refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
+
     def test_refresh_rejects_empty_baseline_with_legacy_plain_rules(self):
         provider = self._provider("A")
         complete = {
