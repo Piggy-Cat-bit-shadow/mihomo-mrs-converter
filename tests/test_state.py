@@ -111,6 +111,17 @@ class StateTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "SUB-RULE set changed"):
             refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
 
+    def test_refresh_migration_rejects_empty_baseline_with_legacy_plain_rules(self):
+        provider = self._provider("A")
+        previous = self._manifest({"A": provider})
+        complete = {
+            "rule-providers": {"A": provider},
+            "rules": ["DOMAIN,old.example,DIRECT", "RULE-SET,A,DIRECT", "MATCH,DIRECT"],
+        }
+        final = {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]}
+        with self.assertRaisesRegex(SystemExit, "baseline is empty"):
+            self.refresh(complete, final, previous, self.BASE_URL)
+
     def test_refresh_rejects_empty_baseline_with_legacy_plain_rules(self):
         provider = self._provider("A")
         complete = {

@@ -112,6 +112,25 @@ class LifecycleScenariosTest(unittest.TestCase):
         self.assertEqual(rerun["rules"], refreshed["rules"])
         self.assertEqual(rerun["managed-baseline"], refreshed["managed-baseline"])
 
+    def test_scenario_a_no_state_requires_bootstrap_before_provider_collision(self):
+        complete = self.root / "complete.yaml"
+        self.input.write_text(yaml.safe_dump({
+            "rule-providers": {
+                "Lan": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/lan"},
+            },
+            "rules": [block("Direct", "direct", ["RULE-SET,Lan,DIRECT"]), "MATCH,DIRECT"],
+        }))
+        self.build()
+        generated = yaml.safe_load((self.dist / "generated" / "mihomo-rules.yaml").read_text(encoding="utf-8"))
+        provider = generated["rule-providers"]["Direct-domain"]
+        complete.write_text(yaml.safe_dump({
+            "rule-providers": {"Direct-domain": provider},
+            "rules": ["RULE-SET,Direct-domain,DIRECT", "MATCH,DIRECT"],
+        }))
+        shutil.rmtree(self.dist.parent / ".state")
+        with self.assertRaisesRegex(SystemExit, "no managed state.*bootstrap-managed"):
+            self.build(complete_config=complete)
+
     def test_scenario_b_atomic_publish_rollback_on_export_failure(self):
         self.input.write_text(yaml.safe_dump({
             "rule-providers": {"Lan": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/lan"}},
