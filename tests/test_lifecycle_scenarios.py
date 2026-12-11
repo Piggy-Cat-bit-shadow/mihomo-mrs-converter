@@ -52,6 +52,7 @@ class LifecycleScenariosTest(unittest.TestCase):
                 "Scholar": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/scholar"},
             },
             "rules": [
+                "DOMAIN,generated.example,DIRECT",
                 block("Direct", "direct", ["RULE-SET,Lan,DIRECT"]),
                 block("Global", "global", ["RULE-SET,Scholar,Proxy"]),
                 "MATCH,DIRECT",
@@ -71,6 +72,7 @@ class LifecycleScenariosTest(unittest.TestCase):
                 "UserCustom": {"type": "file", "behavior": "classical", "path": "./custom.yaml"},
             },
             "rules": [
+                "DOMAIN,generated.example,DIRECT",
                 "DOMAIN,user-first.com,DIRECT",
                 "RULE-SET,Direct-domain,DIRECT",
                 "RULE-SET,Global-domain,Proxy",
@@ -85,6 +87,7 @@ class LifecycleScenariosTest(unittest.TestCase):
                 "me-pure": {"type": "http", "behavior": "domain", "format": "yaml", "url": "https://example.invalid/ai"},
             },
             "rules": [
+                "DOMAIN,generated.example,DIRECT",
                 block("Direct", "direct", ["RULE-SET,Lan,DIRECT"]),
                 block("AI", "ai", ["RULE-SET,me-pure,Proxy"]),
                 "MATCH,DIRECT",
@@ -97,6 +100,7 @@ class LifecycleScenariosTest(unittest.TestCase):
         self.assertIn("AI-domain", refreshed["rule-providers"])
         self.assertNotIn("Global-domain", refreshed["rule-providers"])
         self.assertEqual(refreshed["rules"], [
+            "DOMAIN,generated.example,DIRECT",
             "DOMAIN,user-first.com,DIRECT",
             "RULE-SET,Direct-domain,DIRECT",
             "RULE-SET,AI-domain,Proxy",

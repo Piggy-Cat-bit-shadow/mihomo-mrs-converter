@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 
@@ -105,7 +106,7 @@ def _ordinal_component(component: str) -> str:
     component = component.rstrip(" .")
     chars: list[str] = []
     for char in component:
-        if char in {"\u212a", "\u0130", "\u1e9e"}:
+        if char in {"\u212a", "\u0130", "\u1e9e"} or unicodedata.category(char) == "Lt":
             chars.append(char)
             continue
         lowered = char.lower()

@@ -28,6 +28,7 @@ class IdentifiersTest(unittest.TestCase):
         self.assertEqual(windows_path_key(r"\\server\\share\x"), windows_path_key(r"\\server\share\x"))
         self.assertEqual(windows_path_key(r"\\\server\share\x"), windows_path_key(r"\\server\share\x"))
         self.assertNotEqual(windows_path_key(r"..\r\a"), windows_path_key(r"r\a"))
+        self.assertNotEqual(windows_path_key("ruleset/ǅ.mrs"), windows_path_key("ruleset/ǆ.mrs"))
         self.assertEqual(windows_path_key("\\\\server\\share\\.."), windows_path_key("\\\\server\\share"))
         self.assertEqual(windows_path_key("\\\\server\\share\\..\\x"), windows_path_key("\\\\server\\share\\x"))
         self.assertEqual(windows_path_key("\\..\\file"), windows_path_key("\\file"))

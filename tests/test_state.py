@@ -84,6 +84,17 @@ class StateTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "baseline is empty"):
             refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
 
+    def test_refresh_rejects_non_mapping_baseline(self):
+        provider = self._provider("A")
+        for baseline in (None, [], "bad"):
+            with self.subTest(baseline=baseline), self.assertRaisesRegex(SystemExit, "must be a mapping"):
+                refresh_complete_config(
+                    {"managed-baseline": baseline, "rule-providers": {"A": provider},
+                     "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                    {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                    self._manifest({"A": provider}), self.BASE_URL, allow_state_baseline=True,
+                )
+
     def test_refresh_rejects_invalid_baseline_fields(self):
         provider = self._provider("A")
         for baseline in (
@@ -219,14 +230,14 @@ class StateTest(unittest.TestCase):
     def test_refresh_replaces_block_at_original_position(self):
         a, b = self._provider("A"), self._provider("B")
         complete = {"rule-providers": {"A": a, "B": b}, "rules": [
-            "DOMAIN,foo.com,DIRECT", "RULE-SET,A,DIRECT", "RULE-SET,B,Proxy", "IP-CIDR,1.2.3.0/24,DIRECT", "MATCH,Proxy"
+            "DOMAIN,generated.example,DIRECT", "DOMAIN,foo.com,DIRECT", "RULE-SET,A,DIRECT", "RULE-SET,B,Proxy", "IP-CIDR,1.2.3.0/24,DIRECT", "MATCH,Proxy"
         ]}
         final = {"rule-providers": {"C": self._provider("C"), "D": self._provider("D")}, "rules": [
-            "RULE-SET,C,DIRECT", "RULE-SET,D,Proxy", "MATCH,DIRECT"
+            "DOMAIN,generated.example,DIRECT", "RULE-SET,C,DIRECT", "RULE-SET,D,Proxy", "MATCH,DIRECT"
         ]}
         refreshed = self.refresh(complete, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
         self.assertEqual(refreshed["rules"], [
-            "DOMAIN,foo.com,DIRECT", "RULE-SET,C,DIRECT", "RULE-SET,D,Proxy", "IP-CIDR,1.2.3.0/24,DIRECT", "MATCH,Proxy"
+            "DOMAIN,generated.example,DIRECT", "DOMAIN,foo.com,DIRECT", "RULE-SET,C,DIRECT", "RULE-SET,D,Proxy", "IP-CIDR,1.2.3.0/24,DIRECT", "MATCH,Proxy"
         ])
 
     def test_refresh_allows_missing_old_provider_and_cleans_its_rules(self):
@@ -242,13 +253,13 @@ class StateTest(unittest.TestCase):
         a, b = self._provider("A"), self._provider("B")
         custom = self._provider("Custom")
         mixed = {"rule-providers": {"A": a, "B": b, "Custom": custom}, "rules": [
-            "AND,((RULE-SET,A,DIRECT),(RULE-SET,Custom,DIRECT)),DIRECT"
+            "DOMAIN,generated.example,DIRECT", "AND,((RULE-SET,A,DIRECT),(RULE-SET,Custom,DIRECT)),DIRECT"
         ]}
-        final = {"rule-providers": {"A": a}, "rules": ["RULE-SET,A,DIRECT"]}
+        final = {"rule-providers": {"A": a}, "rules": ["DOMAIN,generated.example,DIRECT", "RULE-SET,A,DIRECT"]}
         with self.assertRaisesRegex(SystemExit, "mixed managed and unmanaged providers"):
             self.refresh(mixed, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
         noncontiguous = {"rule-providers": {"A": a, "B": b}, "rules": [
-            "RULE-SET,A,DIRECT", "DOMAIN,barrier.example,DIRECT", "RULE-SET,B,Proxy"
+            "DOMAIN,generated.example,DIRECT", "RULE-SET,A,DIRECT", "DOMAIN,barrier.example,DIRECT", "RULE-SET,B,Proxy"
         ]}
         with self.assertRaisesRegex(SystemExit, "not contiguous"):
             self.refresh(noncontiguous, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
