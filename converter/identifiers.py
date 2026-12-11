@@ -70,7 +70,7 @@ def windows_path_key(path: str) -> str:
         root = "drive:" + match.group(1).lower()
         rest = value[2:]
     elif value.startswith("\\\\"):
-        parts = re.sub(r"\\+", lambda _match: "\\", value[2:]).split("\\")
+        parts = re.sub(r"\\+", lambda _match: "\\", value[2:]).lstrip("\\").split("\\")
         server = parts[0] if parts else ""
         share = parts[1] if len(parts) > 1 else ""
         root = "unc"

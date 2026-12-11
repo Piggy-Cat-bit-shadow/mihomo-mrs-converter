@@ -119,7 +119,7 @@ def refresh_complete_config(
     if not has_baseline:
         if previous is not None and not allow_state_baseline:
             raise SystemExit(
-                "complete config has no managed-baseline; rebuild the complete config"
+                "complete config has no managed-baseline; rerun with --bootstrap-managed after verifying ownership, or rebuild the complete config"
             )
         baseline = {"version": 1, "rules": [], "sub_rules": {}}
     assert isinstance(baseline, dict)
@@ -130,8 +130,11 @@ def refresh_complete_config(
         raise SystemExit("generated config must contain rule-providers mapping and rules list")
 
     adoption = not has_baseline
-    if not adoption and baseline.get("version") != 1:
-        raise SystemExit("managed-baseline version is unsupported; rebuild the complete config")
+    if not adoption:
+        if type(baseline.get("version")) is not int or baseline.get("version") != 1:
+            raise SystemExit("managed-baseline version is unsupported; rebuild the complete config")
+        if not isinstance(baseline.get("rules"), list) or not isinstance(baseline.get("sub_rules"), dict):
+            raise SystemExit("managed-baseline must contain rules list and sub_rules mapping; rebuild the complete config")
     raw_baseline_rules = cast(list[Any], baseline.get("rules") if isinstance(baseline.get("rules"), list) else [])
     if any(
         not isinstance(rule, str) or find_ruleset_refs(rule) or parse_match_policy(rule) is not None
@@ -141,6 +144,10 @@ def refresh_complete_config(
     baseline_rules = tuple(_canonical_rule(rule) for rule in raw_baseline_rules)
     complete_plain = _plain_rules(old_rules)
     final_plain = tuple(rule for rule in _plain_rules(new_rules) if not rule.startswith("MATCH,"))
+    if not adoption and not baseline_rules and any(not rule.startswith("MATCH,") for rule in complete_plain):
+        raise SystemExit(
+            "managed-baseline is empty but complete config contains plain rules; rebuild the complete config"
+        )
     if adoption:
         cursor = 0
         for rule in final_plain:
@@ -171,6 +178,8 @@ def refresh_complete_config(
     if adoption:
         baseline_sub_rules = {}
         for name, definition in final_sub_rules.items():
+            if not isinstance(name, str) or not isinstance(definition, list) or not all(isinstance(item, str) for item in definition):
+                raise SystemExit("generated sub-rules must be string lists; rebuild the complete config")
             expected = _canonical_members(definition)
             current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
             if expected != _canonical_members(current):
@@ -179,6 +188,11 @@ def refresh_complete_config(
                 )
             baseline_sub_rules[name] = definition
     else:
+        for name, definition in baseline_sub_rules.items():
+            if not isinstance(name, str) or not isinstance(definition, list) or not all(isinstance(item, str) for item in definition):
+                raise SystemExit("managed-baseline sub-rules must be string lists; rebuild the complete config")
+        if set(baseline_sub_rules) != set(final_sub_rules):
+            raise SystemExit("generated managed SUB-RULE set changed; rebuild the complete config")
         for name, definition in baseline_sub_rules.items():
             expected = _canonical_members(definition)
             if expected != _canonical_members(final_sub_rules.get(name)):

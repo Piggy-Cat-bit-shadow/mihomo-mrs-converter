@@ -63,6 +63,43 @@ class StateTest(unittest.TestCase):
         self.assertEqual(refreshed["rules"], ["RULE-SET,A,DIRECT", "MATCH,Proxy"])
         self.assertNotIn("MATCH,Other", refreshed["managed-baseline"]["rules"])
 
+    def test_refresh_rejects_legacy_state_without_inputs(self):
+        provider = self._provider("A")
+        previous = self._manifest({"A": provider})
+        with self.assertRaisesRegex(SystemExit, "no managed-baseline"):
+            refresh_complete_config(
+                {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                previous, self.BASE_URL,
+            )
+
+    def test_refresh_rejects_empty_baseline_with_legacy_plain_rules(self):
+        provider = self._provider("A")
+        complete = {
+            "managed-baseline": {"version": 1, "rules": [], "sub_rules": {}},
+            "rule-providers": {"A": provider},
+            "rules": ["DOMAIN,old.example,DIRECT", "RULE-SET,A,DIRECT", "MATCH,DIRECT"],
+        }
+        final = {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]}
+        with self.assertRaisesRegex(SystemExit, "baseline is empty"):
+            refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
+
+    def test_refresh_rejects_invalid_baseline_fields(self):
+        provider = self._provider("A")
+        for baseline in (
+            {"version": True, "rules": [], "sub_rules": {}},
+            {"version": 1, "rules": None, "sub_rules": {}},
+            {"version": 1, "rules": [], "sub_rules": None},
+            {"version": 1, "rules": [], "sub_rules": {"Ghost": None}},
+        ):
+            with self.subTest(baseline=baseline), self.assertRaisesRegex(SystemExit, "managed-baseline"):
+                refresh_complete_config(
+                    {"managed-baseline": baseline, "rule-providers": {"A": provider},
+                     "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                    {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                    self._manifest({"A": provider}), self.BASE_URL,
+                )
+
     def test_refresh_rejects_invalid_baseline_schema(self):
         provider = self._provider("A")
         for baseline in (
