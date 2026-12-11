@@ -401,8 +401,7 @@ Mihomo 只在同一段、同一规范化 behavior 内尝试合并。元数据兼
 同一段内的 provider 会尽量合并：
 
 - `interval` 取最小值；
-- `proxy`、`size-limit` 不兼容时会拆分；
-- 拆分后的 provider 名称冲突时才追加 `-part-NN`。
+- `proxy`、`size-limit` 不兼容时会拆分。
 
 段名同时是 Egern、Loon、Sing-box 的资源标识（tag / 文件名），不只是 Mihomo 的产物名。
 
