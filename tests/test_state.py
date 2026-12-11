@@ -26,6 +26,10 @@ class StateTest(unittest.TestCase):
         marker = marker or name.lower()
         return {"type": "http", "behavior": "domain", "format": "mrs", "url": f"https://example.invalid/{marker}.mrs", "path": f"./ruleset/{marker}.mrs"}
 
+    def refresh(self, *args, **kwargs):
+        kwargs.setdefault("allow_state_baseline", True)
+        return refresh_complete_config(*args, **kwargs)
+
     def _manifest(self, providers):
         return {"version": 2, "base_url": self.BASE_URL, "providers": {
             name: {"fingerprint": provider_fingerprint(provider)} for name, provider in providers.items()
@@ -43,7 +47,7 @@ class StateTest(unittest.TestCase):
         final = {"rule-providers": {"A": new_a, "C": new_c}, "rules": [
             "RULE-SET,A,DIRECT", "RULE-SET,C,Proxy"
         ]}
-        refreshed = refresh_complete_config(complete, final, self._manifest({"A": old_a, "B": old_b}), self.BASE_URL)
+        refreshed = self.refresh(complete, final, self._manifest({"A": old_a, "B": old_b}), self.BASE_URL)
         self.assertEqual(refreshed["rule-providers"], {"Custom": custom, "A": new_a, "C": new_c})
         self.assertEqual(refreshed["rules"], ["RULE-SET,A,DIRECT", "RULE-SET,C,Proxy", "MATCH,DIRECT"])
 
@@ -51,13 +55,28 @@ class StateTest(unittest.TestCase):
         old_a = self._provider("A")
         previous = self._manifest({"A": old_a})
         previous["inputs"] = {"rules": ["MATCH,Proxy"], "sub_rules": {}}
-        refreshed = refresh_complete_config(
+        refreshed = self.refresh(
             {"rule-providers": {"A": old_a}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Proxy"]},
             {"rule-providers": {"A": self._provider("A", "new")}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Other"]},
             previous, self.BASE_URL, allow_state_baseline=True,
         )
         self.assertEqual(refreshed["rules"], ["RULE-SET,A,DIRECT", "MATCH,Proxy"])
         self.assertNotIn("MATCH,Other", refreshed["managed-baseline"]["rules"])
+
+    def test_refresh_rejects_invalid_baseline_schema(self):
+        provider = self._provider("A")
+        for baseline in (
+            {"version": 2, "rules": [], "sub_rules": {}},
+            {"version": 1, "rules": ["MATCH,DIRECT"], "sub_rules": {}},
+            {"version": 1, "rules": ["RULE-SET,A,DIRECT"], "sub_rules": {}},
+        ):
+            with self.subTest(baseline=baseline), self.assertRaisesRegex(SystemExit, "managed-baseline"):
+                refresh_complete_config(
+                    {"managed-baseline": baseline, "rule-providers": {"A": provider},
+                     "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                    {"rule-providers": {"A": provider}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]},
+                    self._manifest({"A": provider}), self.BASE_URL,
+                )
 
     def test_refresh_requires_explicit_bootstrap_without_baseline(self):
         provider = self._provider("A")
@@ -67,7 +86,7 @@ class StateTest(unittest.TestCase):
         final = {"rule-providers": {"A": self._provider("A", "new")}, "rules": ["RULE-SET,A,DIRECT", "MATCH,DIRECT"]}
         with self.assertRaisesRegex(SystemExit, "no managed-baseline"):
             refresh_complete_config(complete, final, previous, self.BASE_URL)
-        refreshed = refresh_complete_config(complete, final, previous, self.BASE_URL, allow_state_baseline=True)
+        refreshed = self.refresh(complete, final, previous, self.BASE_URL, allow_state_baseline=True)
         self.assertEqual(refreshed["managed-baseline"]["rules"], [])
 
     def test_refresh_adoption_rejects_missing_generated_plain_rule(self):
@@ -78,7 +97,7 @@ class StateTest(unittest.TestCase):
             "rules": ["DOMAIN,new.example,DIRECT", "RULE-SET,A,DIRECT", "MATCH,DIRECT"],
         }
         with self.assertRaisesRegex(SystemExit, "missing generated plain rule"):
-            refresh_complete_config(complete, final, None, self.BASE_URL)
+            self.refresh(complete, final, None, self.BASE_URL)
 
     def test_refresh_rejects_reordered_managed_plain_rules(self):
         provider = self._provider("A")
@@ -93,7 +112,7 @@ class StateTest(unittest.TestCase):
             "rules": ["DOMAIN,a.example,DIRECT", "DOMAIN,b.example,DIRECT", "RULE-SET,A,DIRECT", "MATCH,DIRECT"],
         }
         with self.assertRaisesRegex(SystemExit, "missing or reordered"):
-            refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
+            self.refresh(complete, final, self._manifest({"A": provider}), self.BASE_URL)
 
     def test_refresh_rejects_changed_managed_plain_rules(self):
         provider = self._provider("A")
@@ -108,14 +127,14 @@ class StateTest(unittest.TestCase):
             "rules": ["DOMAIN,b.example,DIRECT", "RULE-SET,A,DIRECT", "MATCH,DIRECT"],
         }
         with self.assertRaisesRegex(SystemExit, "managed plain rules changed"):
-            refresh_complete_config(complete, final, self._manifest({"A": provider}), self.BASE_URL)
+            self.refresh(complete, final, self._manifest({"A": provider}), self.BASE_URL)
 
     def test_refresh_detects_casefold_path_collision(self):
         old_a = self._provider("A", "a")
         new_a = {**self._provider("A", "a"), "path": "./ruleset//a.mrs"}
         custom = {**self._provider("Custom", "a"), "path": "./ruleset/A.MRS"}
         with self.assertRaisesRegex(SystemExit, "paths collide"):
-            refresh_complete_config(
+            self.refresh(
                 {"rule-providers": {"A": old_a, "Custom": custom}, "rules": ["RULE-SET,A,DIRECT"]},
                 {"rule-providers": {"A": new_a}, "rules": ["RULE-SET,A,DIRECT"]},
                 self._manifest({"A": old_a}), self.BASE_URL,
@@ -135,7 +154,7 @@ class StateTest(unittest.TestCase):
             duplicate = {**self._provider("B", "b"), "path": variant}
             with self.subTest(variant=variant):
                 with self.assertRaisesRegex(SystemExit, "paths collide"):
-                    refresh_complete_config(
+                    self.refresh(
                         {"rule-providers": {"A": canonical, "B": duplicate}, "rules": []},
                         {"rule-providers": {}, "rules": []},
                         None, self.BASE_URL,
@@ -144,7 +163,7 @@ class StateTest(unittest.TestCase):
     def test_refresh_detects_unmanaged_collision(self):
         custom = self._provider("Global-domain", "custom")
         with self.assertRaisesRegex(SystemExit, "collide with unmanaged"):
-            refresh_complete_config(
+            self.refresh(
                 {"rule-providers": {"Global-domain": custom}, "rules": ["MATCH,DIRECT"]},
                 {"rule-providers": {"Global-domain": self._provider("Global-domain")}, "rules": ["RULE-SET,Global-domain,DIRECT"]},
                 {"version": 2, "providers": {}}, self.BASE_URL,
@@ -154,7 +173,7 @@ class StateTest(unittest.TestCase):
         original = self._provider("A")
         modified = {**original, "interval": 3600}
         with self.assertRaisesRegex(SystemExit, "modified outside converter"):
-            refresh_complete_config(
+            self.refresh(
                 {"rule-providers": {"A": modified}, "rules": ["RULE-SET,A,DIRECT"]},
                 {"rule-providers": {"A": self._provider("A", "new")}, "rules": ["RULE-SET,A,DIRECT"]},
                 self._manifest({"A": original}), self.BASE_URL,
@@ -168,7 +187,7 @@ class StateTest(unittest.TestCase):
         final = {"rule-providers": {"C": self._provider("C"), "D": self._provider("D")}, "rules": [
             "RULE-SET,C,DIRECT", "RULE-SET,D,Proxy", "MATCH,DIRECT"
         ]}
-        refreshed = refresh_complete_config(complete, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
+        refreshed = self.refresh(complete, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
         self.assertEqual(refreshed["rules"], [
             "DOMAIN,foo.com,DIRECT", "RULE-SET,C,DIRECT", "RULE-SET,D,Proxy", "IP-CIDR,1.2.3.0/24,DIRECT", "MATCH,Proxy"
         ])
@@ -176,7 +195,7 @@ class StateTest(unittest.TestCase):
     def test_refresh_allows_missing_old_provider_and_cleans_its_rules(self):
         old = self._provider("A")
         final = {"rule-providers": {"B": self._provider("B")}, "rules": ["RULE-SET,B,DIRECT"]}
-        refreshed = refresh_complete_config(
+        refreshed = self.refresh(
             {"rule-providers": {}, "rules": ["RULE-SET,A,DIRECT", "MATCH,Proxy"]},
             final, self._manifest({"A": old}), self.BASE_URL,
         )
@@ -190,12 +209,12 @@ class StateTest(unittest.TestCase):
         ]}
         final = {"rule-providers": {"A": a}, "rules": ["RULE-SET,A,DIRECT"]}
         with self.assertRaisesRegex(SystemExit, "mixed managed and unmanaged providers"):
-            refresh_complete_config(mixed, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
+            self.refresh(mixed, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
         noncontiguous = {"rule-providers": {"A": a, "B": b}, "rules": [
             "RULE-SET,A,DIRECT", "DOMAIN,barrier.example,DIRECT", "RULE-SET,B,Proxy"
         ]}
         with self.assertRaisesRegex(SystemExit, "not contiguous"):
-            refresh_complete_config(noncontiguous, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
+            self.refresh(noncontiguous, final, self._manifest({"A": a, "B": b}), self.BASE_URL)
 
     def test_bootstrap_managed_manifest_success_and_type_error_fix(self):
         from converter.state import bootstrap_managed_manifest

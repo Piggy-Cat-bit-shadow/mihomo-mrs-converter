@@ -70,7 +70,7 @@ def windows_path_key(path: str) -> str:
         root = "drive:" + match.group(1).lower()
         rest = value[2:]
     elif value.startswith("\\\\"):
-        parts = value[2:].split("\\")
+        parts = re.sub(r"\\+", lambda _match: "\\", value[2:]).split("\\")
         server = parts[0] if parts else ""
         share = parts[1] if len(parts) > 1 else ""
         root = "unc"
@@ -89,8 +89,10 @@ def windows_path_key(path: str) -> str:
         if component in {"", "."}:
             continue
         if component == "..":
-            if resolved:
+            if resolved and resolved[-1] != "..":
                 resolved.pop()
+            elif root == "relative":
+                resolved.append("..")
             continue
         resolved.append(_ordinal_component(component))
     tail = "\\".join(resolved)

@@ -3,7 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .artifacts import write_yaml_atomic
 from .identifiers import windows_path_key
@@ -114,28 +114,43 @@ def refresh_complete_config(
     old_rules = complete_config.get("rules") or []
     new_providers = final_config.get("rule-providers") or {}
     new_rules = final_config.get("rules") or []
-    previous_inputs = previous.get("inputs") if isinstance(previous, dict) else None
+    has_baseline = isinstance(complete_config.get("managed-baseline"), dict)
     baseline = complete_config.get("managed-baseline")
-    if not isinstance(baseline, dict):
-        if isinstance(previous_inputs, dict) and not allow_state_baseline:
+    if not has_baseline:
+        if previous is not None and not allow_state_baseline:
             raise SystemExit(
-                "complete config has no managed-baseline; rerun with --bootstrap-managed after verifying ownership"
+                "complete config has no managed-baseline; rebuild the complete config"
             )
         baseline = {"version": 1, "rules": [], "sub_rules": {}}
+    assert isinstance(baseline, dict)
 
     if not isinstance(old_providers, dict) or not isinstance(old_rules, list):
         raise SystemExit("complete config must contain rule-providers mapping and rules list")
     if not isinstance(new_providers, dict) or not isinstance(new_rules, list):
         raise SystemExit("generated config must contain rule-providers mapping and rules list")
 
-    baseline_rules = _plain_rules(baseline.get("rules"))
-    baseline_rules = tuple(rule for rule in baseline_rules if not rule.startswith("MATCH,"))
+    adoption = not has_baseline
+    if not adoption and baseline.get("version") != 1:
+        raise SystemExit("managed-baseline version is unsupported; rebuild the complete config")
+    raw_baseline_rules = cast(list[Any], baseline.get("rules") if isinstance(baseline.get("rules"), list) else [])
+    if any(
+        not isinstance(rule, str) or find_ruleset_refs(rule) or parse_match_policy(rule) is not None
+        for rule in raw_baseline_rules
+    ):
+        raise SystemExit("managed-baseline contains invalid plain rule entries; rebuild the complete config")
+    baseline_rules = tuple(_canonical_rule(rule) for rule in raw_baseline_rules)
     complete_plain = _plain_rules(old_rules)
     final_plain = tuple(rule for rule in _plain_rules(new_rules) if not rule.startswith("MATCH,"))
-    if not baseline_rules:
-        missing_plain = sorted(set(final_plain) - set(complete_plain))
-        if missing_plain:
-            raise SystemExit("complete config is missing generated plain rule(s); rebuild the complete config")
+    if adoption:
+        cursor = 0
+        for rule in final_plain:
+            try:
+                cursor = complete_plain.index(rule, cursor) + 1
+            except ValueError:
+                raise SystemExit(
+                    "complete config is missing generated plain rule(s) or their order; rebuild the complete config"
+                ) from None
+        baseline_rules = final_plain
     else:
         if final_plain != baseline_rules:
             raise SystemExit("generated managed plain rules changed; rebuild the complete config")
@@ -147,18 +162,32 @@ def refresh_complete_config(
                 raise SystemExit(
                     "complete config managed plain rules are missing or reordered; rebuild the complete config"
                 ) from None
-    baseline_sub_rules: dict[str, Any] = baseline.get("sub_rules") if isinstance(baseline.get("sub_rules"), dict) else {}  # type: ignore[assignment]
+
+    baseline_sub_rules = cast(
+        dict[str, Any], baseline.get("sub_rules") if isinstance(baseline.get("sub_rules"), dict) else {}
+    )
     final_sub_rules = final_config.get("sub-rules") or {}
     complete_sub_rules = complete_config.get("sub-rules") or {}
-    for name, definition in baseline_sub_rules.items():
-        expected = _canonical_members(definition)
-        if expected != _canonical_members(final_sub_rules.get(name)):
-            raise SystemExit(f"generated managed SUB-RULE {name!r} changed; rebuild the complete config")
-        current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
-        if expected != _canonical_members(current):
-            raise SystemExit(
-                f"complete-config managed SUB-RULE {name!r} is missing or changed; rebuild the complete config"
-            )
+    if adoption:
+        baseline_sub_rules = {}
+        for name, definition in final_sub_rules.items():
+            expected = _canonical_members(definition)
+            current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
+            if expected != _canonical_members(current):
+                raise SystemExit(
+                    f"complete config is missing generated SUB-RULE {name!r}; rebuild the complete config"
+                )
+            baseline_sub_rules[name] = definition
+    else:
+        for name, definition in baseline_sub_rules.items():
+            expected = _canonical_members(definition)
+            if expected != _canonical_members(final_sub_rules.get(name)):
+                raise SystemExit(f"generated managed SUB-RULE {name!r} changed; rebuild the complete config")
+            current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
+            if expected != _canonical_members(current):
+                raise SystemExit(
+                    f"complete-config managed SUB-RULE {name!r} is missing or changed; rebuild the complete config"
+                )
 
     managed_old_names: set[str] = set()
     if previous is not None:
@@ -288,8 +317,8 @@ def refresh_complete_config(
         raise SystemExit(f"complete config contains missing RULE-SET provider(s): {sorted(missing)}")
     refreshed["managed-baseline"] = {
         "version": 1,
-        "rules": list(baseline.get("rules") or []),
-        "sub_rules": dict(baseline.get("sub_rules") or {}),
+        "rules": list(baseline_rules),
+        "sub_rules": baseline_sub_rules,
     }
     return refreshed
 
