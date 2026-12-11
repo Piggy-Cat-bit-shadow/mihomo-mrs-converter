@@ -24,6 +24,12 @@ class IdentifiersTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alternate data streams"):
             windows_path_key("A.mrs::")
         self.assertNotEqual(windows_path_key(r"ruleset/straße.mrs"), windows_path_key(r"ruleset/strasse.mrs"))
+        self.assertNotEqual(windows_path_key(r"\\server\share\x"), windows_path_key(r"\server\share\x"))
+        self.assertEqual(windows_path_key("\\\\server\\share\\.."), windows_path_key("\\\\server\\share"))
+        self.assertEqual(windows_path_key("\\\\server\\share\\..\\x"), windows_path_key("\\\\server\\share\\x"))
+        self.assertEqual(windows_path_key("\\..\\file"), windows_path_key("\\file"))
+        self.assertNotEqual(windows_path_key("ruleset/ß.mrs"), windows_path_key("ruleset/ẞ.mrs"))
+        self.assertEqual(windows_path_key("ruleset/Σ.mrs"), windows_path_key("ruleset/σ.mrs"))
         self.assertNotEqual(windows_path_key("ruleset/İ.mrs"), windows_path_key("ruleset/i\u0307.mrs"))
         self.assertEqual(windows_path_key(r"ruleset//A.mrs."), windows_path_key(r"ruleset/a.mrs"))
         self.assertEqual(windows_path_key("C:/path/A.mrs"), windows_path_key(r"c:\path\a.mrs"))

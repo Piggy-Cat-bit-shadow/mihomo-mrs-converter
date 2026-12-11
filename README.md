@@ -78,6 +78,16 @@ rules:
 
 多客户端导出策略位于 [`config/export.yaml`](config/export.yaml)：其中包含客户端 policy 映射、允许降级处理的 matcher 类型，以及 DNS role 分组。未列入 allowlist 的 matcher 和任何结构性跳过都会使 Egern/Loon 构建失败，避免生成静默缺规则的生产文件。
 
+## 完整配置刷新
+
+`--complete-config` 只同步转换器拥有的 provider 与 RULE-SET 块；完整配置里的普通规则、终结 `MATCH` 和子规则默认属于用户。刷新成功后会在完整配置写入 `managed-baseline`，记录上次同步的受管普通规则和子规则。
+
+- 源里的受管普通规则或子规则发生变化时，刷新会报错并要求重建完整配置，避免“产物已更新、客户端仍是旧路由”。
+- 校验按规范化后的规则顺序进行；换序、增删、只改空格但语义变化都会被发现。
+- 用户自行添加或修改的普通规则不会被认领；自管 `MATCH` 保持原样。
+- 没有 `managed-baseline` 且已有旧 state 时默认拒绝；首次迁移需显式 `--bootstrap-managed`，迁移前请确认完整配置与同代 state 对应。无法确认时直接重建完整配置。
+- 路径碰撞按 Windows 语义判断：保留盘符/UNC/根路径类型，归一化 `..`、重复分隔符、尾点空格，拒绝 NTFS ADS（`::$DATA`），大小写按 Windows ordinal 规则近似处理。
+
 ## 输出
 
 `main` 是本仓库唯一的长期分支，源码、配置、测试、生成物和正式构建状态都在其中：

@@ -88,6 +88,12 @@ def _canonical_rule(rule: Any) -> str:
     return ",".join(part.strip() for part in split_top_level_commas(rule))
 
 
+def _canonical_members(members: Any) -> tuple[str, ...]:
+    if not isinstance(members, list):
+        return ()
+    return tuple(_canonical_rule(member) for member in members)
+
+
 def _plain_rules(rules: Any) -> tuple[str, ...]:
     if not isinstance(rules, list):
         return ()
@@ -115,42 +121,44 @@ def refresh_complete_config(
             raise SystemExit(
                 "complete config has no managed-baseline; rerun with --bootstrap-managed after verifying ownership"
             )
-        baseline = previous_inputs
-    complete_plain: set[str] = set()
-    old_plain: set[str] = set()
-    baseline_sub_rules: dict[str, Any] = {}
-    if isinstance(baseline, dict):
-        old_plain = set(_plain_rules(baseline.get("rules")))
-        new_plain = set(_plain_rules(new_rules))
-        complete_plain = {_canonical_rule(rule) for rule in old_rules if isinstance(rule, str)}
-        to_add = new_plain - old_plain - complete_plain
-        if to_add:
-            raise SystemExit(
-                "complete-config refresh cannot add new managed plain rules; rebuild the complete config"
-            )
-        changed_plain = old_plain - new_plain
-        if complete_plain & changed_plain:
-            raise SystemExit(
-                "complete-config refresh cannot update managed plain rules/MATCH; rebuild the complete config"
-            )
-        baseline_sub_rules = baseline.get("sub_rules")  # type: ignore[assignment]
-        new_sub_rules = final_config.get("sub-rules") or {}
-        if isinstance(baseline_sub_rules, dict) and isinstance(new_sub_rules, dict):
-            complete_sub_rules = complete_config.get("sub-rules") or {}
-            for name, old_definition in baseline_sub_rules.items():
-                new_definition = new_sub_rules.get(name, [])
-                if isinstance(old_definition, list) and isinstance(new_definition, list) and tuple(_canonical_rule(item) for item in old_definition) == tuple(_canonical_rule(item) for item in new_definition):
-                    continue
-                current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
-                if isinstance(current, list) and isinstance(old_definition, list) and tuple(_canonical_rule(item) for item in current) == tuple(_canonical_rule(item) for item in old_definition):
-                    raise SystemExit(
-                        f"complete-config refresh cannot update managed SUB-RULE {name!r}; rebuild the complete config"
-                    )
+        baseline = {"version": 1, "rules": [], "sub_rules": {}}
 
     if not isinstance(old_providers, dict) or not isinstance(old_rules, list):
         raise SystemExit("complete config must contain rule-providers mapping and rules list")
     if not isinstance(new_providers, dict) or not isinstance(new_rules, list):
         raise SystemExit("generated config must contain rule-providers mapping and rules list")
+
+    baseline_rules = _plain_rules(baseline.get("rules"))
+    baseline_rules = tuple(rule for rule in baseline_rules if not rule.startswith("MATCH,"))
+    complete_plain = _plain_rules(old_rules)
+    final_plain = tuple(rule for rule in _plain_rules(new_rules) if not rule.startswith("MATCH,"))
+    if not baseline_rules:
+        missing_plain = sorted(set(final_plain) - set(complete_plain))
+        if missing_plain:
+            raise SystemExit("complete config is missing generated plain rule(s); rebuild the complete config")
+    else:
+        if final_plain != baseline_rules:
+            raise SystemExit("generated managed plain rules changed; rebuild the complete config")
+        cursor = 0
+        for rule in baseline_rules:
+            try:
+                cursor = complete_plain.index(rule, cursor) + 1
+            except ValueError:
+                raise SystemExit(
+                    "complete config managed plain rules are missing or reordered; rebuild the complete config"
+                ) from None
+    baseline_sub_rules: dict[str, Any] = baseline.get("sub_rules") if isinstance(baseline.get("sub_rules"), dict) else {}  # type: ignore[assignment]
+    final_sub_rules = final_config.get("sub-rules") or {}
+    complete_sub_rules = complete_config.get("sub-rules") or {}
+    for name, definition in baseline_sub_rules.items():
+        expected = _canonical_members(definition)
+        if expected != _canonical_members(final_sub_rules.get(name)):
+            raise SystemExit(f"generated managed SUB-RULE {name!r} changed; rebuild the complete config")
+        current = complete_sub_rules.get(name) if isinstance(complete_sub_rules, dict) else None
+        if expected != _canonical_members(current):
+            raise SystemExit(
+                f"complete-config managed SUB-RULE {name!r} is missing or changed; rebuild the complete config"
+            )
 
     managed_old_names: set[str] = set()
     if previous is not None:
@@ -199,8 +207,8 @@ def refresh_complete_config(
     if not managed_rule_indexes and new_rulesets:
         raise SystemExit("complete config contains no previous managed RULE-SET block")
     if managed_rule_indexes:
-        expected = list(range(managed_rule_indexes[0], managed_rule_indexes[-1] + 1))
-        if managed_rule_indexes != expected:
+        expected_indexes = list(range(managed_rule_indexes[0], managed_rule_indexes[-1] + 1))
+        if managed_rule_indexes != expected_indexes:
             raise SystemExit("complete config managed RULE-SET block is not contiguous")
         insert_at = managed_rule_indexes[0]
     else:
@@ -278,18 +286,10 @@ def refresh_complete_config(
     missing = referenced - set(refreshed_providers)
     if missing:
         raise SystemExit(f"complete config contains missing RULE-SET provider(s): {sorted(missing)}")
-    user_owned_plain = complete_plain - old_plain
-    baseline_rules = [rule for rule in new_rules if _canonical_rule(rule) not in user_owned_plain]
-    complete_sub_rules = complete_config.get("sub-rules") or {}
-    user_owned_sub = set(complete_sub_rules) - set(baseline_sub_rules) if isinstance(complete_sub_rules, dict) else set()
-    baseline_sub_rules = {
-        name: definition
-        for name, definition in (final_config.get("sub-rules") or {}).items()
-        if name not in user_owned_sub
-    }
     refreshed["managed-baseline"] = {
-        "rules": baseline_rules,
-        "sub_rules": baseline_sub_rules,
+        "version": 1,
+        "rules": list(baseline.get("rules") or []),
+        "sub_rules": dict(baseline.get("sub_rules") or {}),
     }
     return refreshed
 

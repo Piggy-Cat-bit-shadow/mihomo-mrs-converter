@@ -1,7 +1,6 @@
 """Unified artifact and segment identifier validation and filesystem containment."""
 from __future__ import annotations
 
-import ntpath
 import re
 from pathlib import Path
 
@@ -59,39 +58,57 @@ def validate_artifact_id(name: str, context: str = "artifact identifier") -> str
 def windows_path_key(path: str) -> str:
     """Return a comparison key for the path as Windows resolves it.
 
-    Provider paths are published in the config and opened on the consumer
-    host, so collisions must be detected even when the converter runs on a
-    case-sensitive filesystem.  Windows ignores separators, case, repeated
-    separators, "." components, and trailing dots or spaces in each component.
+    The key preserves the path root (drive, UNC server/share, rooted or
+    relative), clamps ``..`` at that root, removes repeated separators and
+    per-component trailing dots/spaces, and applies Windows ordinal
+    case-insensitivity per character.
     """
-    path = path.replace("/", "\\")
-    prefix = ""
-    match = re.match(r"^([A-Za-z]):(?=\\)", path)
+    value = path.replace("/", "\\")
+    anchor = ""
+    match = re.match(r"^([A-Za-z]):(?=\\)", value)
     if match:
-        prefix = "drive:" + match.group(1).lower()
-        path = path[2:]
-    elif path.startswith("\\\\"):
-        prefix = "unc"
-        path = path[2:]
-    elif path.startswith("\\"):
-        prefix = "root"
-        path = path[1:]
+        root = "drive:" + match.group(1).lower()
+        rest = value[2:]
+    elif value.startswith("\\\\"):
+        parts = value[2:].split("\\")
+        server = parts[0] if parts else ""
+        share = parts[1] if len(parts) > 1 else ""
+        root = "unc"
+        anchor = _ordinal_component(server) + "\\" + _ordinal_component(share)
+        rest = "\\".join(parts[2:])
+    elif value.startswith("\\"):
+        root = "root"
+        rest = value[1:]
     else:
-        prefix = "relative"
-    if ":" in path:
+        root = "relative"
+        rest = value
+    if ":" in rest or ":" in anchor:
         raise ValueError(f"NTFS alternate data streams are not allowed in provider paths: {path!r}")
-    path = re.sub(r"\\+", lambda _match: "\\", path)
-    normalized = ntpath.normpath(path)
-    trimmed = "\\".join(component.rstrip(" .") for component in normalized.split("\\"))
-    ordinal_chars = []
-    for char in trimmed:
+    resolved: list[str] = []
+    for component in rest.split("\\"):
+        if component in {"", "."}:
+            continue
+        if component == "..":
+            if resolved:
+                resolved.pop()
+            continue
+        resolved.append(_ordinal_component(component))
+    tail = "\\".join(resolved)
+    if root in {"drive", "unc"}:
+        return root + ":" + anchor + ("\\" + tail if tail else "")
+    return root + ":" + tail
+
+
+def _ordinal_component(component: str) -> str:
+    component = component.rstrip(" .")
+    chars: list[str] = []
+    for char in component:
         if char in {"\u212a", "\u0130", "\u1e9e"}:
-            ordinal_chars.append(char)
+            chars.append(char)
             continue
         lowered = char.lower()
-        ordinal_chars.append(lowered if len(lowered) == 1 else char)
-    return prefix + "|" + ntpath.normpath("".join(ordinal_chars))
-
+        chars.append(lowered if len(lowered) == 1 else char)
+    return "".join(chars)
 
 def ensure_path_within(target: Path, expected_root: Path, context: str = "output path") -> Path:
     """Verify that target resolves strictly within expected_root to prevent path escape."""
