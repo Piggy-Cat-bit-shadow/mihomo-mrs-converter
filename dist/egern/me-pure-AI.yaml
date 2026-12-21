@@ -60,6 +60,7 @@ domain_suffix_set:
 - apps.mzstatic.com
 - arena.ai
 - artificialanalysis.ai
+- bolt.new
 - byteoversea.com
 - cerebras.ai
 - chat.com
@@ -149,6 +150,7 @@ domain_suffix_set:
 - jules.google.com
 - kimi.ai
 - kiro.dev
+- kling.ai
 - labs.google
 - labs.google.com
 - labstailwind.pa.googleapis.com
@@ -157,6 +159,9 @@ domain_suffix_set:
 - liveperson.net
 - llama.com
 - lmstudio.ai
+- lovable.app
+- lovable.dev
+- lovableproject.com
 - lovart.ai
 - lpsnmedia.net
 - magnific.com
@@ -185,6 +190,7 @@ domain_suffix_set:
 - opal.google
 - opal.google.com
 - openai.org
+- openaifoundation.org
 - openaimerge.com
 - openart.ai
 - openclaw.ai
@@ -208,7 +214,10 @@ domain_suffix_set:
 - sora.com
 - spicywriter.com
 - stitch.withgoogle.com
+- suno.ai
+- suno.com
 - syntx.ai
+- tabbit.ai
 - talkai.info
 - tapnow.ai
 - themeforest.net
@@ -216,6 +225,8 @@ domain_suffix_set:
 - tripo3d.ai
 - typesafe.ai
 - undetectable.ai
+- v0.app
+- v0.dev
 - vibes.ai
 - windsurf.build
 - windsurf.com
@@ -789,7 +800,6 @@ domain_set:
 - servd-anthropic-website.b-cdn.net
 - ai.google.dev
 - alkalimakersuite-pa.clients6.google.com
-- 7h15.rul353t.1s.m4d3.by.sukk4w.skk.moe
 - aicode.clients.google.com
 - aicode.clients6.google.com
 - alkalicore-pa.clients.google.com

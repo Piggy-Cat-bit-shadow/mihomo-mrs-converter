@@ -1209,6 +1209,7 @@ domain_suffix_set:
 - anythingllm.com
 - arena.ai
 - artificialanalysis.ai
+- bolt.new
 - byteoversea.com
 - cerebras.ai
 - chat.com
@@ -1286,12 +1287,16 @@ domain_suffix_set:
 - jules.google
 - kimi.ai
 - kiro.dev
+- kling.ai
 - labs.google
 - langchain.com
 - livekit.cloud
 - liveperson.net
 - llama.com
 - lmstudio.ai
+- lovable.app
+- lovable.dev
+- lovableproject.com
 - lovart.ai
 - lpsnmedia.net
 - magnific.com
@@ -1316,6 +1321,7 @@ domain_suffix_set:
 - ollama.com
 - opal.google
 - openai.org
+- openaifoundation.org
 - openaimerge.com
 - openart.ai
 - openclaw.ai
@@ -1337,7 +1343,10 @@ domain_suffix_set:
 - sider.ai
 - sora.com
 - spicywriter.com
+- suno.ai
+- suno.com
 - syntx.ai
+- tabbit.ai
 - talkai.info
 - tapnow.ai
 - themeforest.net
@@ -1345,6 +1354,8 @@ domain_suffix_set:
 - tripo3d.ai
 - typesafe.ai
 - undetectable.ai
+- v0.app
+- v0.dev
 - vibes.ai
 - windsurf.build
 - windsurf.com
@@ -28331,8 +28342,6 @@ domain_suffix_set:
 - sun1911.com
 - sundayguardianlive.com
 - sunmedia.ca
-- suno.ai
-- suno.com
 - sunskyforum.com
 - sunta.com.tw
 - sunvpn.net
