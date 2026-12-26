@@ -43,12 +43,11 @@ domain_suffix_set:
 - apis.google.com
 - agentclientprotocol.com
 - ai.azure.com
+- ai.dev
+- ai.google.dev
 - ai.meta.com
 - ai.studio
-- aicode.googleapis.com
-- aida.googleapis.com
 - aidemos.meta.com
-- aisandbox-pa.googleapis.com
 - aistudio.google.com
 - ant.dev
 - anthropic.team
@@ -153,7 +152,6 @@ domain_suffix_set:
 - kling.ai
 - labs.google
 - labs.google.com
-- labstailwind.pa.googleapis.com
 - langchain.com
 - livekit.cloud
 - liveperson.net
@@ -208,7 +206,6 @@ domain_suffix_set:
 - qwen.ai
 - qwen.com
 - qwenlm.ai
-- robinfrontend-pa.googleapis.com
 - searchgpt.com
 - sider.ai
 - sora.com
@@ -798,13 +795,17 @@ domain_set:
 - production-openaicom-storage.azureedge.net
 - cdn.usefathom.com
 - servd-anthropic-website.b-cdn.net
-- ai.google.dev
 - alkalimakersuite-pa.clients6.google.com
 - aicode.clients.google.com
 - aicode.clients6.google.com
+- aicode.googleapis.com
+- aida.googleapis.com
+- aisandbox-pa.googleapis.com
 - alkalicore-pa.clients.google.com
 - alkalicore-pa.clients6.google.com
 - alkalimakersuite-pa.clients.google.com
+- alkalimakersuiteapplets.pa.clients.google.com
+- alkalimakersuiteapplets.pa.clients6.google.com
 - anthropic-com.ghost.io
 - antigravity-pa.googleapis.com
 - antigravity.googleapis.com
@@ -827,6 +828,7 @@ domain_set:
 - graph.facebook.com
 - http-intake.logs.us5.datadoghq.com
 - imagine.meta.com
+- labstailwind.pa.googleapis.com
 - notebooklm-pa.googleapis.com
 - notebooklm.googleapis.com
 - openai.qualtrics.com
@@ -834,6 +836,7 @@ domain_set:
 - ppl-ai-file-upload.s3.amazonaws.com
 - pplx-res.cloudinary.com
 - production-copilot-host-westus.webpubsub.azure.com
+- robinfrontend-pa.googleapis.com
 - sydney.bing.com
 - webchannel-alkalimakersuite-pa.clients.google.com
 - webchannel-alkalimakersuite-pa.clients6.google.com

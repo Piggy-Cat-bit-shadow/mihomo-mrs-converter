@@ -1200,6 +1200,7 @@ domain_suffix_set:
 - deepmind.google
 - generativeai.google
 - agentclientprotocol.com
+- ai.dev
 - ai.studio
 - ant.dev
 - anthropic.team
@@ -23508,7 +23509,6 @@ domain_suffix_set:
 - ahcdn.com
 - ai-kan.net
 - ai-wen.net
-- ai.dev
 - aidc.com.tw
 - aihub.top
 - aiosearch.com
