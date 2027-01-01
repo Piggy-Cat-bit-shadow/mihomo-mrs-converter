@@ -1275,6 +1275,7 @@ domain_suffix_set:
 - g.ai
 - gemini.google
 - gemma.ai
+- google.ai
 - grazie.ai
 - grokbot.com
 - grokipedia.com
@@ -1360,6 +1361,7 @@ domain_suffix_set:
 - vibes.ai
 - windsurf.build
 - windsurf.com
+- workbuddy.ai
 - x.ai
 - youmind.ai
 - youmind.com
@@ -10682,7 +10684,6 @@ domain_suffix_set:
 - google-access.net
 - google.ac
 - google.af
-- google.ai
 - google.co
 - google.com.nf
 - google.eu

@@ -132,6 +132,7 @@ domain_suffix_set:
 - gemma.ai
 - generativelanguage.googleapis.com
 - githubcopilot.com
+- google.ai
 - grazie.ai
 - grazie.aws.intellij.net
 - grok.com
@@ -210,6 +211,7 @@ domain_suffix_set:
 - sider.ai
 - sora.com
 - spicywriter.com
+- stitch.google.com
 - stitch.withgoogle.com
 - suno.ai
 - suno.com
@@ -227,6 +229,7 @@ domain_suffix_set:
 - vibes.ai
 - windsurf.build
 - windsurf.com
+- workbuddy.ai
 - x.ai
 - youmind.ai
 - youmind.com
@@ -837,6 +840,7 @@ domain_set:
 - pplx-res.cloudinary.com
 - production-copilot-host-westus.webpubsub.azure.com
 - robinfrontend-pa.googleapis.com
+- stitch.googleapis.com
 - sydney.bing.com
 - webchannel-alkalimakersuite-pa.clients.google.com
 - webchannel-alkalimakersuite-pa.clients6.google.com
